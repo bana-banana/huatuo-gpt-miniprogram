@@ -1,0 +1,24 @@
+page {
+  height: 100%;
+  color: #17302d;
+  background: #f7f8f4;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+view,
+text,
+button,
+input,
+scroll-view {
+  box-sizing: border-box;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  line-height: normal;
+}
+
+button::after {
+  border: 0;
+}

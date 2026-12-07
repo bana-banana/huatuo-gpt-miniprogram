@@ -1,0 +1,84 @@
+<view class="page-shell">
+  <view class="subpage-header" style="padding-top: {{statusBarHeight + 8}}px;">
+    <button class="back-button" bindtap="goBack" aria-label="返回">‹</button>
+    <view class="header-center">
+      <text class="header-overline">{{ui.overline}}</text>
+      <text class="header-title">{{ui.title}}</text>
+    </view>
+    <button class="language-button" bindtap="toggleLanguage" aria-label="切换繁简体">
+      {{language === 'zh-Hant' ? '简' : '繁'}}
+    </button>
+  </view>
+
+  <scroll-view class="page-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+    <view wx:if="{{result.riskFlags.length}}" class="risk-banner">
+      <text class="risk-banner-title">{{ui.riskBannerTitle}}</text>
+      <text class="risk-banner-copy">{{result.description}}</text>
+    </view>
+
+    <view class="triage-card {{result.level === 'urgent' ? 'is-urgent' : ''}}">
+      <view class="triage-topline">
+        <view class="status-symbol"></view>
+        <text class="triage-label">{{ui.currentAdvice}}</text>
+        <text class="demo-pill">{{demoMode ? ui.demoResult : (result.source === 'api' ? ui.realResult : ui.noResult)}}</text>
+      </view>
+      <text class="triage-title">{{result.title}}</text>
+      <text class="triage-description">{{result.description}}</text>
+      <view class="triage-facts">
+        <view class="fact-item">
+          <text class="fact-label">{{ui.department}}</text>
+          <text class="fact-value">{{result.department}}</text>
+        </view>
+        <view class="fact-item">
+          <text class="fact-label">{{ui.visitWindow}}</text>
+          <text class="fact-value">{{result.visitWindow}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{result.lowConfidence}}" class="confidence-note">
+      {{ui.lowConfidence}}
+    </view>
+
+    <view wx:if="{{result.source === 'api'}}" class="response-meta">
+      {{ui.elapsedPrefix}} {{result.elapsedSec}} {{ui.elapsedSuffix}}
+    </view>
+
+    <view class="content-card">
+      <view class="section-heading">
+        <view>
+          <text class="eyebrow">{{ui.summaryEyebrow}}</text>
+          <text class="section-title">{{ui.summaryTitle}}</text>
+        </view>
+        <text wx:if="{{!result.summaryUncertain}}" class="step-count">{{result.summary.length}} {{ui.items}}</text>
+      </view>
+      <view wx:if="{{result.summaryUncertain}}" class="summary-empty">{{ui.summaryUncertain}}</view>
+      <view class="summary-list">
+        <view wx:for="{{result.summary}}" wx:key="*this" class="summary-item">
+          <view class="summary-dot"></view>
+          <text>{{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{result.actions.length}}" class="content-card">
+      <view class="section-heading">
+        <view>
+          <text class="eyebrow">{{ui.actionEyebrow}}</text>
+          <text class="section-title">{{ui.actionTitle}}</text>
+        </view>
+      </view>
+      <view class="action-list">
+        <view wx:for="{{result.actions}}" wx:key="index" class="action-item">
+          <text class="action-index">{{item.index}}</text>
+          <text class="action-text">{{item.text}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="warning-note">
+      <text class="warning-title">{{ui.warningTitle}}</text>
+      <text class="warning-copy">{{ui.warningCopy}}</text>
+    </view>
+  </scroll-view>
+</view>

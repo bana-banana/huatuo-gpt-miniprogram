@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "pages/chat/chat",
+    "pages/diagnosis/diagnosis",
+    "pages/pricing/pricing"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#f7f8f4",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,525 @@
+.page-shell {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  overflow: hidden;
+  background: #f7f8f4;
+}
+
+.subpage-header {
+  display: grid;
+  grid-template-columns: 80rpx minmax(0, 1fr) 80rpx;
+  align-items: center;
+  gap: 18rpx;
+  padding-right: 32rpx;
+  padding-bottom: 24rpx;
+  padding-left: 32rpx;
+  border-bottom: 1rpx solid #e3ebe7;
+  background: rgba(247, 248, 244, 0.96);
+  z-index: 3;
+}
+
+/* 小程序 style: v2 的基础样式给每个 button 写死了 width: 184px（选择器
+   wx-button.wx-button-type-default，优先级 0-1-1，比单个 class 的 0-1-0 高），
+   页面里写的宽度会被它吃掉——返回键因此被拉成 184×40 的椭圆。
+   凡是「尺寸由我们定」的按钮，宽度/高度一律加 !important 才盖得住。 */
+.back-button,
+.header-spacer,
+.language-button {
+  width: 80rpx !important;
+  height: 80rpx !important;
+}
+
+.back-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #e3ebe7;
+  border-radius: 50%;
+  color: #17302d;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 48rpx;
+  line-height: 1;
+}
+
+.language-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #d7e5df;
+  border-radius: 50%;
+  color: #176f65;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.header-center {
+  text-align: center;
+}
+
+.header-overline,
+.header-title {
+  display: block;
+}
+
+.header-overline {
+  color: #687d78;
+  font-size: 19rpx;
+}
+
+.header-title {
+  margin-top: 5rpx;
+  color: #17302d;
+  font-size: 35rpx;
+  font-weight: 700;
+}
+
+.page-scroll {
+  min-height: 0;
+  flex: 1;
+  padding: 30rpx 30rpx 170rpx;
+}
+
+.estimate-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 42rpx 38rpx;
+  border-radius: 46rpx;
+  color: #fff;
+  background: linear-gradient(140deg, #1f786d, #0f584f);
+  box-shadow: 0 32rpx 70rpx rgba(15, 88, 79, 0.16);
+}
+
+/* 右上角这个圆环是纯装饰，但它是一个 340rpx 的方框叠在卡片右下角，
+   默认会接住点击：右半边（也就是「港币」那一侧）点下去落在装饰上，按钮毫无反应。
+   装饰层一律不接收点击。 */
+.estimate-hero::after {
+  position: absolute;
+  right: -90rpx;
+  bottom: -150rpx;
+  width: 340rpx;
+  height: 340rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.demo-pill {
+  display: inline-flex;
+  padding: 8rpx 14rpx;
+  border-radius: 99rpx;
+  color: #dbf2e8;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 17rpx;
+  font-weight: 700;
+}
+
+.estimate-label {
+  display: block;
+  margin-top: 32rpx;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 20rpx;
+}
+
+.price-range {
+  display: flex;
+  align-items: baseline;
+  gap: 7rpx;
+  margin-top: 6rpx;
+}
+
+.currency {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.price-number {
+  font-size: 75rpx;
+  font-weight: 700;
+  letter-spacing: -5rpx;
+}
+
+.range-dash {
+  margin: 0 5rpx;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 38rpx;
+}
+
+.estimate-caption {
+  display: block;
+  margin-top: 7rpx;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 19rpx;
+}
+
+.currency-switch {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 24rpx;
+  padding: 6rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 按钮必须按内容自适应：交给 flex 自动拉伸时，这一行会撑得比卡片内容还宽，
+   右边那个直接被 overflow:hidden 切掉。宽度要按内容走，就得盖住 v2 默认的 184px。 */
+.currency-button {
+  flex: 0 0 auto;
+  width: auto !important;
+  min-height: 54rpx;
+  padding: 0 18rpx;
+  border-radius: 15rpx;
+  color: rgba(255, 255, 255, 0.66);
+  background: transparent;
+  font-size: 19rpx;
+}
+
+.currency-button.is-selected {
+  color: #0f5a53;
+  background: #fff;
+  font-weight: 700;
+}
+
+.rate-note {
+  display: block;
+  margin-top: 15rpx;
+  color: rgba(255, 255, 255, 0.53);
+  font-size: 17rpx;
+}
+
+.visit-type-card,
+.content-card {
+  margin-top: 26rpx;
+  padding: 34rpx;
+  border: 1rpx solid #e3ebe7;
+  border-radius: 39rpx;
+  background: #fff;
+}
+
+.backend-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 22rpx;
+  padding: 23rpx 28rpx;
+  border: 1rpx solid #e3ebe7;
+  border-radius: 26rpx;
+  color: #49655e;
+  background: #fff;
+  font-size: 20rpx;
+}
+
+.confidence-note {
+  margin: 18rpx 8rpx 0;
+  color: #826950;
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+/* 没有账单时的说明态：不出现任何金额，只讲本院怎么收费。 */
+.guide-card {
+  margin-top: 8rpx;
+  background: linear-gradient(168deg, #eef6f1 0%, #ffffff 62%);
+}
+
+.guide-lead {
+  display: block;
+  margin-top: 18rpx;
+  color: #3f5a54;
+  font-size: 23rpx;
+  line-height: 1.7;
+}
+
+.guide-detail {
+  margin-top: 22rpx;
+}
+
+/* 说明态里唯一出现金额的地方：挂号与诊查费的目录单价。 */
+.visit-fee-card {
+  margin-top: 22rpx;
+}
+
+/* 白卡片里的币种切换沿用本页分段控件的浅色样式（.currency-switch 那套是深色 hero 专用，放这里等于白底白字）。 */
+.currency-segment {
+  margin-top: 22rpx;
+}
+
+.rate-note-light {
+  color: #6b7f79;
+  font-size: 19rpx;
+}
+
+.visit-fee-hint {
+  display: block;
+  margin-top: 18rpx;
+  color: #6b7f79;
+  font-size: 22rpx;
+  line-height: 1.65;
+}
+
+.visit-fee-list {
+  margin-top: 20rpx;
+}
+
+.visit-fee-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 21rpx 0;
+  border-bottom: 1rpx solid #eef3f0;
+}
+
+.visit-fee-row:last-child {
+  border-bottom: 0;
+}
+
+.visit-fee-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.visit-fee-name {
+  display: block;
+  color: #17302d;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.visit-fee-tag {
+  display: inline-block;
+  margin-top: 8rpx;
+  padding: 3rpx 12rpx;
+  border-radius: 999rpx;
+  color: #176f65;
+  background: #eef6f1;
+  font-size: 18rpx;
+  line-height: 1.5;
+}
+
+.visit-fee-price {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  color: #176f65;
+  white-space: nowrap;
+}
+
+.visit-fee-symbol {
+  font-size: 20rpx;
+}
+
+.visit-fee-amount {
+  margin-left: 2rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+}
+
+.visit-fee-unit {
+  margin-left: 4rpx;
+  color: #6b7f79;
+  font-size: 19rpx;
+}
+
+.visit-fee-note {
+  display: block;
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid #eef3f0;
+  color: #6b7f79;
+  font-size: 20rpx;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.guide-body {
+  display: block;
+  margin-top: 16rpx;
+  color: #2c4a44;
+  font-size: 23rpx;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.eyebrow,
+.section-title {
+  display: block;
+}
+
+.eyebrow {
+  color: #176f65;
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.section-title {
+  margin-top: 8rpx;
+  color: #17302d;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.segment-control {
+  display: flex;
+  gap: 9rpx;
+  margin-top: 24rpx;
+  padding: 8rpx;
+  border-radius: 24rpx;
+  background: #f0f5f2;
+}
+
+.segment-button {
+  min-height: 68rpx;
+  flex: 1;
+  border-radius: 18rpx;
+  color: #687d78;
+  background: transparent;
+  font-size: 21rpx;
+}
+
+.segment-button.is-selected {
+  color: #0f5a53;
+  background: #fff;
+  box-shadow: 0 6rpx 22rpx rgba(31, 73, 61, 0.08);
+  font-weight: 700;
+}
+
+.selection-note {
+  display: block;
+  margin-top: 20rpx;
+  color: #687d78;
+  font-size: 20rpx;
+  line-height: 1.55;
+}
+
+.updated-label {
+  padding: 9rpx 14rpx;
+  border-radius: 99rpx;
+  color: #687d78;
+  background: #f0f7f3;
+  font-size: 17rpx;
+}
+
+.breakdown {
+  margin-top: 30rpx;
+}
+
+.breakdown-row {
+  margin-bottom: 27rpx;
+}
+
+.breakdown-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.breakdown-label {
+  color: #405650;
+  font-size: 22rpx;
+}
+
+.breakdown-amount {
+  color: #17302d;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.breakdown-track {
+  height: 9rpx;
+  margin-top: 15rpx;
+  overflow: hidden;
+  border-radius: 99rpx;
+  background: #edf3ef;
+}
+
+.breakdown-fill {
+  height: 100%;
+  border-radius: 99rpx;
+  background: linear-gradient(90deg, #84c1ae, #176f65);
+}
+
+.policy-card {
+  display: flex;
+  gap: 20rpx;
+}
+
+.policy-icon {
+  display: flex;
+  width: 54rpx;
+  height: 54rpx;
+  flex: 0 0 54rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18rpx;
+  color: #176f65;
+  background: #e7f5ef;
+  font-size: 21rpx;
+  font-weight: 800;
+  font-style: italic;
+}
+
+.policy-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.policy-title,
+.policy-text {
+  display: block;
+}
+
+.policy-title {
+  color: #17302d;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.policy-text {
+  margin-top: 8rpx;
+  color: #687d78;
+  font-size: 19rpx;
+  line-height: 1.65;
+}
+
+.page-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 20rpx 30rpx calc(24rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid #e3ebe7;
+  background: rgba(247, 248, 244, 0.98);
+}
+
+.primary-button {
+  width: 100% !important;
+  min-height: 88rpx;
+  border-radius: 27rpx;
+  color: #fff;
+  background: #176f65;
+  box-shadow: 0 18rpx 42rpx rgba(23, 111, 101, 0.16);
+  font-size: 24rpx;
+  font-weight: 700;
+}

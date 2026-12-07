@@ -1,0 +1,160 @@
+<view class="page-shell">
+  <view class="subpage-header" style="padding-top: {{statusBarHeight + 8}}px;">
+    <button class="back-button" bindtap="goBack" aria-label="返回">‹</button>
+    <view class="header-center">
+      <text class="header-overline">{{ui.institution}}</text>
+      <text class="header-title">{{ui.title}}</text>
+    </view>
+    <button class="language-button" bindtap="toggleLanguage" aria-label="切换繁简体">
+      {{language === 'zh-Hant' ? '简' : '繁'}}
+    </button>
+  </view>
+
+  <scroll-view class="page-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+    <block wx:if="{{mode === 'estimate'}}">
+      <view class="estimate-hero">
+        <text class="demo-pill">{{pricingSource === 'api' ? ui.backendEstimate : ui.demoEstimate}}</text>
+        <text class="estimate-label">{{pricingSource === 'api' ? ui.apiEstimateLabel : ui.estimateLabel}}</text>
+        <view class="price-range">
+          <text class="currency">{{currencySymbol}}</text>
+          <text class="price-number">{{pricing.low}}</text>
+          <text class="range-dash">–</text>
+          <text class="price-number">{{pricing.high}}</text>
+        </view>
+        <text class="estimate-caption">{{estimateCaption}}</text>
+        <view class="currency-switch">
+          <button
+            class="currency-button {{isCny ? 'is-selected' : ''}}"
+            bindtap="switchToCny"
+          >
+            {{ui.currencyCny}}
+          </button>
+          <button
+            class="currency-button {{isHkd ? 'is-selected' : ''}}"
+            bindtap="switchToHkd"
+          >
+            {{ui.currencyHkd}}
+          </button>
+        </view>
+        <text class="rate-note">{{rateNote}}</text>
+      </view>
+
+      <view wx:if="{{pricingSource === 'api' && (pricing.lowConfidence || pricing.omittedItems.length)}}" class="confidence-note">
+        {{pricing.omittedItems.length ? pricing.note : ui.lowConfidence}}
+      </view>
+      <view wx:if="{{pricing.alternatives}}" class="confidence-note">{{ui.alternativesNote}}</view>
+
+      <view wx:if="{{pricingSource !== 'api'}}" class="visit-type-card">
+        <view class="heading-row">
+          <view>
+            <text class="eyebrow">{{ui.adjustEyebrow}}</text>
+            <text class="section-title">{{ui.visitTypeTitle}}</text>
+          </view>
+        </view>
+        <view class="segment-control">
+          <button
+            wx:for="{{visitTypes}}"
+            wx:key="value"
+            class="segment-button {{visitType === item.value ? 'is-selected' : ''}}"
+            data-type="{{item.value}}"
+            bindtap="selectVisitType"
+          >
+            {{item.label}}
+          </button>
+        </view>
+        <text class="selection-note">{{pricing.note}}</text>
+      </view>
+
+      <view class="content-card">
+        <view class="heading-row">
+          <view>
+            <text class="eyebrow">{{ui.breakdownEyebrow}}</text>
+            <text class="section-title">{{ui.breakdownTitle}}</text>
+          </view>
+          <text class="updated-label">{{pricingSource === 'api' ? ui.dataFromCatalog : ui.demoData}}</text>
+        </view>
+        <view class="breakdown">
+          <view wx:for="{{pricing.breakdown}}" wx:key="label" class="breakdown-row">
+            <view class="breakdown-copy">
+              <text class="breakdown-label">{{item.label}}</text>
+              <text class="breakdown-amount">{{item.amount}}</text>
+            </view>
+            <view class="breakdown-track">
+              <view class="breakdown-fill" style="width: {{item.percent}}%;"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view wx:if="{{mode !== 'catalog'}}" class="content-card guide-card">
+        <text class="eyebrow">{{ui.guideEyebrow}}</text>
+        <text class="section-title">{{ui.guideTitle}}</text>
+        <text class="guide-lead">{{ui.guideLead}}</text>
+      </view>
+
+      <view wx:if="{{visitFeeState !== 'empty'}}" class="content-card visit-fee-card">
+        <view class="heading-row">
+          <view>
+            <text class="eyebrow">{{ui.guideVisitEyebrow}}</text>
+            <text class="section-title">{{visitFee.title || ui.guideVisitTitle}}</text>
+          </view>
+          <text class="updated-label">{{ui.dataFromCatalog}}</text>
+        </view>
+        <!-- 说明态没有总价，但下面是真实的目录单价，币种切换在这一屏同样要能用。 -->
+        <view class="segment-control currency-segment">
+          <button
+            class="segment-button {{isCny ? 'is-selected' : ''}}"
+            bindtap="switchToCny"
+          >
+            {{ui.currencyCny}}
+          </button>
+          <button
+            class="segment-button {{isHkd ? 'is-selected' : ''}}"
+            bindtap="switchToHkd"
+          >
+            {{ui.currencyHkd}}
+          </button>
+        </view>
+        <text wx:if="{{visitFeeState === 'loading'}}" class="visit-fee-hint">{{ui.guideVisitLoading}}</text>
+        <text wx:elif="{{visitFeeState === 'unavailable'}}" class="visit-fee-hint">{{ui.guideVisitUnavailable}}</text>
+        <block wx:else>
+          <view class="visit-fee-list">
+            <view wx:for="{{visitFee.items}}" wx:key="code" class="visit-fee-row">
+              <view class="visit-fee-copy">
+                <text class="visit-fee-name">{{item.name}}</text>
+                <text class="visit-fee-tag">{{item.group}}</text>
+              </view>
+              <view class="visit-fee-price">
+                <text class="visit-fee-symbol">{{currencySymbol}}</text>
+                <text class="visit-fee-amount">{{item.price}}</text>
+                <text class="visit-fee-unit">/{{item.unit}}</text>
+              </view>
+            </view>
+          </view>
+          <text class="visit-fee-note">{{visitFee.note}}</text>
+          <text wx:if="{{isHkd}}" class="rate-note rate-note-light">{{rateNote}}</text>
+        </block>
+      </view>
+
+      <view wx:if="{{mode !== 'catalog'}}" class="content-card guide-detail">
+        <text class="eyebrow">{{ui.guideDetailTitle}}</text>
+        <text class="guide-body">{{guideText}}</text>
+      </view>
+    </block>
+
+    <view class="content-card policy-card">
+      <view class="policy-icon">i</view>
+      <view class="policy-copy">
+        <text class="policy-title">{{ui.policyTitle}}</text>
+        <text class="policy-text">{{pricingSource === 'api' ? ui.policyText : ui.demoPolicy}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 说明态没有金额可保存，也没有「回到对话」的必要（返回键就在左上角），整个底栏不出现。 -->
+  <view wx:if="{{mode === 'estimate'}}" class="page-actions">
+    <button class="primary-button" bindtap="returnToChat">{{ui.saveReturn}}</button>
+  </view>
+</view>

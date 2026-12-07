@@ -1,0 +1,34 @@
+# Machine-specific settings and credentials
+.env
+.env.*
+!.env.example
+project.private.config.json
+runtime.local.js
+*.local.json
+*.key
+*.pem
+*.pfx
+
+# Dependencies, caches and generated files
+node_modules/
+miniprogram_npm/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+*.sqlite*
+*.db
+*.gguf
+*.safetensors
+out/
+dist/
+
+# Locally supplied datasets and traces
+knowledge.local/
+data.local/
+logs/

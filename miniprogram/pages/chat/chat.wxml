@@ -1,0 +1,245 @@
+<view class="chat-page">
+  <view class="topbar" style="padding-top: {{statusBarHeight + 10}}px;">
+    <view class="brand-mark" aria-hidden="true">
+      <view class="brand-line"></view>
+      <view class="brand-line vertical"></view>
+    </view>
+    <view class="header-copy">
+      <text class="header-title">{{ui.brand}}</text>
+      <view class="status-copy">
+        <view class="online-dot"></view>
+        <text>{{backendStatus || ui.status}}</text>
+      </view>
+    </view>
+    <view class="header-actions">
+      <button class="language-button" bindtap="toggleLanguage" aria-label="切换繁简体">
+        {{language === 'zh-Hant' ? '简' : '繁'}}
+      </button>
+      <button class="icon-button" bindtap="resetChat" aria-label="{{ui.reset}}">
+        <text>↻</text>
+      </button>
+    </view>
+  </view>
+
+  <scroll-view
+    class="chat-viewport"
+    scroll-y
+    enhanced
+    show-scrollbar="{{false}}"
+    scroll-into-view="{{scrollIntoView}}"
+    scroll-with-animation
+  >
+    <view class="intro-panel">
+      <text class="eyebrow">{{ui.eyebrow}}</text>
+      <view class="intro-title">
+        <text>{{ui.introLine1}}</text>
+        <text>{{ui.introLine2}}</text>
+      </view>
+      <view class="intro-copy-wrap">
+        <text class="intro-copy">{{ui.introCopy}}</text>
+      </view>
+      <view class="intro-orbit" aria-hidden="true">
+        <view class="orbit-ring"></view>
+        <view class="orbit-pill">AI</view>
+      </view>
+    </view>
+
+    <view class="chat-messages">
+      <view
+        wx:for="{{messages}}"
+        wx:key="id"
+        id="message-{{item.id}}"
+        class="message {{item.role}} {{item.project ? 'has-project' : ''}}"
+      >
+        <view wx:if="{{item.role === 'assistant'}}" class="message-avatar">AI</view>
+        <view class="bubble {{item.project ? 'project-bubble' : ''}}">
+          <view wx:if="{{item.project}}" class="project-heading">
+            <text class="project-title">{{item.project.title}}</text>
+          </view>
+          <block wx:if="{{item.project}}">
+            <text wx:if="{{item.project.intro}}" class="project-intro" selectable>{{item.project.intro}}</text>
+            <view wx:for="{{item.project.sections}}" wx:for-item="section" wx:key="id" class="project-section">
+              <view class="section-heading">
+                <text class="section-title">{{section.title}}</text>
+                <text wx:if="{{section.totalCount > 1}}" class="section-count">{{section.totalCount}}</text>
+              </view>
+              <block wx:for="{{section.items}}" wx:for-item="entry" wx:for-index="entryIndex" wx:key="key">
+                <view wx:if="{{entryIndex < section.visibleCount}}" class="project-entry">
+                  <view class="entry-heading">
+                    <text class="entry-title" selectable>{{entry.title}}</text>
+                    <text wx:if="{{entry.value}}" class="entry-value" selectable>{{entry.value}}</text>
+                  </view>
+                  <text wx:if="{{entry.subtitle}}" class="entry-subtitle" selectable>{{entry.subtitle}}</text>
+                  <text wx:if="{{entry.summary}}" class="entry-summary" selectable>{{entry.summary}}</text>
+                  <view wx:if="{{entry.detailsExpanded}}" class="entry-details">
+                    <view wx:for="{{entry.details}}" wx:for-item="detail" wx:key="label" class="entry-detail">
+                      <text class="detail-label">{{detail.label}}</text>
+                      <text class="detail-copy" selectable>{{detail.text}}</text>
+                    </view>
+                  </view>
+                  <button wx:if="{{entry.details.length}}" class="disclosure-link" data-id="{{item.id}}" data-section="{{section.id}}" data-key="{{entry.key}}" bindtap="onToggleProjectDetail">
+                    {{entry.detailsExpanded ? ui.projectDetailHide : ui.projectDetailShow}} {{entry.detailsExpanded ? '−' : '+'}}
+                  </button>
+                </view>
+              </block>
+              <view wx:if="{{section.totalCount > 3}}" class="section-controls">
+                <button wx:if="{{section.hiddenCount > 0}}" class="disclosure-link" data-id="{{item.id}}" data-section="{{section.id}}" bindtap="onMoreProjectItems">{{ui.projectMore}} · {{section.hiddenCount}}</button>
+                <button wx:if="{{section.visibleCount > 3}}" class="disclosure-link muted" data-id="{{item.id}}" data-section="{{section.id}}" bindtap="onCollapseProjectItems">{{ui.projectLess}}</button>
+              </view>
+            </view>
+            <view wx:if="{{item.project.notices.length}}" class="project-notices">
+              <text wx:for="{{item.project.notices}}" wx:for-item="notice" wx:key="*this" class="project-notice">{{notice}}</text>
+            </view>
+          </block>
+          <block wx:else>
+            <text wx:for="{{item.paragraphs}}" wx:for-item="paragraph" wx:key="*this" class="message-text message-paragraph" selectable>{{paragraph}}</text>
+          </block>
+          <view wx:if="{{item.project.sourceCount}}" class="project-provenance">
+            <button class="project-source-toggle" data-id="{{item.id}}" bindtap="onToggleProjectSources">
+              {{item.sourcesExpanded ? ui.projectSourcesHide : ui.projectSources}} {{item.sourcesExpanded ? '−' : '+'}}
+            </button>
+            <view wx:if="{{item.sourcesExpanded}}" class="project-sources">
+              <view wx:for="{{item.project.sources}}" wx:for-item="source" wx:key="key" class="project-source">
+                <text class="project-source-title" selectable>{{source.title}}</text>
+                <text wx:if="{{source.checkedAt}}" class="project-source-meta">{{ui.projectChecked}} · {{source.checkedAt}}</text>
+                <text wx:if="{{source.period}}" class="project-source-meta">{{ui.projectPeriod}} · {{source.period}}</text>
+                <text wx:if="{{source.url}}" class="project-source-url" selectable>{{source.url}}</text>
+                <button wx:if="{{source.url}}" class="project-source-copy" data-url="{{source.url}}" bindtap="onCopyProjectSource">{{ui.projectCopySource}}</button>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{item.options.length}}" class="inline-actions">
+            <button
+              wx:for="{{item.options}}"
+              wx:for-item="option"
+              wx:key="label"
+              class="reply-chip"
+              data-id="{{item.id}}"
+              data-action="{{option.action}}"
+              data-payload="{{option.payload}}"
+              data-label="{{option.label}}"
+              bindtap="onOptionTap"
+            >
+              {{option.label}}
+            </button>
+          </view>
+          <view wx:if="{{item.result}}" class="result-teaser">
+            <text class="teaser-title">{{item.resultView.title}}</text>
+            <text class="teaser-meta">{{item.resultView.department}} · {{item.resultView.visitWindow}}</text>
+            <button
+              class="teaser-button"
+              data-action="view_result"
+              data-label="查看初诊结论"
+              bindtap="onOptionTap"
+            >
+              {{ui.viewResult}}
+            </button>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{typing || processing}}" id="typing-indicator" class="typing">
+        <view class="typing-dot"></view>
+        <view class="typing-dot delay-one"></view>
+        <view class="typing-dot delay-two"></view>
+        <text wx:if="{{processing}}" class="wait-text">{{waitText}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="composer-wrap">
+    <view class="composer-tools">
+      <view class="input-mode-tabs">
+        <button
+          class="input-mode-button {{inputMode === 'text' ? 'is-selected' : ''}}"
+          bindtap="switchToTextMode"
+        >
+          {{ui.modeKeyboard}}
+        </button>
+        <button
+          wx:if="{{!demoMode}}"
+          class="input-mode-button {{inputMode === 'voice' ? 'is-selected' : ''}}"
+          bindtap="switchToVoiceMode"
+        >
+          {{ui.modeVoice}}
+        </button>
+      </view>
+    </view>
+
+    <block wx:if="{{inputMode === 'text'}}">
+      <view class="composer">
+        <input
+          class="message-input"
+          value="{{inputValue}}"
+          maxlength="500"
+          confirm-type="send"
+          placeholder="{{demoMode ? ui.demoPlaceholder : ui.inputPlaceholder}}"
+          placeholder-class="input-placeholder"
+          bindinput="onInput"
+          bindconfirm="onSend"
+          disabled="{{processing}}"
+        />
+        <button
+          class="send-button {{processing ? 'is-disabled' : ''}}"
+          bindtap="onSend"
+          disabled="{{processing}}"
+          aria-label="发送"
+        >
+          ↑
+        </button>
+      </view>
+    </block>
+
+    <view wx:else class="voice-mode">
+      <view class="voice-toolbar">
+        <view class="voice-languages">
+          <button
+            class="voice-language-button {{voiceLanguage === 'yue' ? 'is-selected' : ''}}"
+            bindtap="selectCantonese"
+          >
+            {{ui.voiceCantonese}}
+          </button>
+          <button
+            class="voice-language-button {{voiceLanguage === 'mandarin' ? 'is-selected' : ''}}"
+            bindtap="selectMandarin"
+          >
+            {{ui.voiceMandarin}}
+          </button>
+        </view>
+        <text wx:if="{{voiceRecording}}" class="voice-duration">{{voiceSeconds}}s</text>
+      </view>
+
+      <button
+        class="talk-button {{voiceRecording ? 'is-recording' : ''}}"
+        bindtouchstart="onVoiceTouchStart"
+        bindtouchend="onVoiceTouchEnd"
+        bindtouchcancel="onVoiceTouchCancel"
+        disabled="{{processing || voiceBusy}}"
+      >
+        <view class="mic-icon" aria-hidden="true">
+          <view class="mic-capsule"></view>
+          <view class="mic-stand"></view>
+        </view>
+        <text class="talk-label">{{voiceRecording ? ui.releaseStop : ui.holdToTalk}}</text>
+      </button>
+
+      <text wx:if="{{voiceStatus}}" class="voice-status">{{voiceStatus}}</text>
+
+      <view wx:if="{{voiceTranscript}}" class="voice-transcript">
+        <text class="voice-transcript-title">{{ui.voiceResultTitle}}</text>
+        <text class="voice-transcript-text">{{voiceTranscript}}</text>
+        <view class="voice-actions">
+          <button class="voice-retry-button" bindtap="onVoiceRetry">{{ui.voiceRetry}}</button>
+          <button
+            class="voice-send-button"
+            bindtap="onVoiceConfirm"
+            disabled="{{processing}}"
+          >
+            {{ui.voiceSend}}
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <text class="safe-note">{{demoMode ? ui.demoSafety : ui.safety}}</text>
+  </view>
+</view>

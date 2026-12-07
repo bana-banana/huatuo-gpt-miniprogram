@@ -1,0 +1,364 @@
+.page-shell {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  overflow: hidden;
+  background: #f7f8f4;
+}
+
+.subpage-header {
+  display: grid;
+  grid-template-columns: 80rpx minmax(0, 1fr) 80rpx;
+  align-items: center;
+  gap: 18rpx;
+  padding-right: 32rpx;
+  padding-bottom: 24rpx;
+  padding-left: 32rpx;
+  border-bottom: 1rpx solid #e3ebe7;
+  background: rgba(247, 248, 244, 0.96);
+  z-index: 3;
+}
+
+/* 小程序 style: v2 的基础样式给每个 button 写死了 width: 184px（选择器
+   wx-button.wx-button-type-default，优先级 0-1-1，比单个 class 的 0-1-0 高），
+   页面里写的宽度会被它吃掉——返回键因此被拉成 184×40 的椭圆。
+   凡是「尺寸由我们定」的按钮，宽度/高度一律加 !important 才盖得住。 */
+.back-button,
+.header-spacer,
+.language-button {
+  width: 80rpx !important;
+  height: 80rpx !important;
+}
+
+.back-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #e3ebe7;
+  border-radius: 50%;
+  color: #17302d;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 48rpx;
+  line-height: 1;
+}
+
+.language-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid #d7e5df;
+  border-radius: 50%;
+  color: #176f65;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.header-center {
+  text-align: center;
+}
+
+.header-overline,
+.header-title {
+  display: block;
+}
+
+.header-overline {
+  color: #687d78;
+  font-size: 19rpx;
+}
+
+.header-title {
+  margin-top: 5rpx;
+  color: #17302d;
+  font-size: 35rpx;
+  font-weight: 700;
+}
+
+.page-scroll {
+  min-height: 0;
+  flex: 1;
+  padding: 32rpx 30rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.risk-banner {
+  margin-bottom: 24rpx;
+  padding: 28rpx 30rpx;
+  border: 1rpx solid #efc9c9;
+  border-radius: 28rpx;
+  color: #7f2e34;
+  background: #fff3f2;
+}
+
+.risk-banner-title,
+.risk-banner-copy {
+  display: block;
+}
+
+.risk-banner-title {
+  margin-bottom: 8rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.risk-banner-copy {
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.confidence-note {
+  margin: 18rpx 8rpx 0;
+  color: #826950;
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.response-meta {
+  margin: 13rpx 8rpx 0;
+  color: #8d9d99;
+  font-size: 18rpx;
+}
+
+.triage-card {
+  position: relative;
+  overflow: hidden;
+  padding: 40rpx;
+  border-radius: 46rpx;
+  color: #5c3b25;
+  background: #fff1e4;
+}
+
+.triage-card::after {
+  position: absolute;
+  top: -120rpx;
+  right: -120rpx;
+  width: 340rpx;
+  height: 340rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.38);
+  content: "";
+}
+
+.triage-card.is-urgent {
+  color: #5e292c;
+  background: #fff0f0;
+}
+
+.triage-topline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 15rpx;
+}
+
+.status-symbol {
+  width: 17rpx;
+  height: 17rpx;
+  border-radius: 50%;
+  background: #b55e25;
+  box-shadow: 0 0 0 10rpx rgba(181, 94, 37, 0.12);
+}
+
+.is-urgent .status-symbol {
+  background: #b7444b;
+  box-shadow: 0 0 0 10rpx rgba(183, 68, 75, 0.12);
+}
+
+.triage-label {
+  flex: 1;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.demo-pill {
+  padding: 7rpx 15rpx;
+  border-radius: 99rpx;
+  color: #8c5a36;
+  background: rgba(255, 255, 255, 0.68);
+  font-size: 17rpx;
+  font-weight: 700;
+}
+
+.triage-title {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 36rpx;
+  font-size: 52rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.triage-description {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  line-height: 1.65;
+}
+
+.triage-facts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 18rpx;
+  margin-top: 36rpx;
+}
+
+.fact-item {
+  min-width: 0;
+  flex: 1;
+  padding: 21rpx;
+  border-radius: 25rpx;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.fact-label,
+.fact-value {
+  display: block;
+}
+
+.fact-label {
+  margin-bottom: 7rpx;
+  opacity: 0.66;
+  font-size: 17rpx;
+}
+
+.fact-value {
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.content-card {
+  margin-top: 26rpx;
+  padding: 36rpx;
+  border: 1rpx solid #e3ebe7;
+  border-radius: 39rpx;
+  background: #fff;
+  box-shadow: 0 18rpx 55rpx rgba(31, 70, 59, 0.035);
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.eyebrow,
+.section-title {
+  display: block;
+}
+
+.eyebrow {
+  color: #176f65;
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.section-title {
+  margin-top: 8rpx;
+  color: #17302d;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.step-count {
+  padding: 9rpx 14rpx;
+  border-radius: 99rpx;
+  color: #687d78;
+  background: #f0f7f3;
+  font-size: 17rpx;
+}
+
+.summary-list {
+  margin-top: 24rpx;
+}
+
+/* 摘要没整理出来时的说明；不用红色，这不是错误，是信息还不够 */
+.summary-empty {
+  margin-top: 22rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  color: #6c7f79;
+  background: #f5f8f6;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  padding: 21rpx 0;
+  border-top: 1rpx solid #edf2ef;
+  color: #405650;
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.summary-dot {
+  width: 11rpx;
+  height: 11rpx;
+  flex: 0 0 11rpx;
+  margin-top: 10rpx;
+  border-radius: 50%;
+  background: #73b9a3;
+}
+
+.action-list {
+  margin-top: 27rpx;
+}
+
+.action-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  margin-bottom: 22rpx;
+  color: #405650;
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.action-index {
+  display: flex;
+  width: 51rpx;
+  height: 51rpx;
+  flex: 0 0 51rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 17rpx;
+  color: #176f65;
+  background: #e7f5ef;
+  font-size: 17rpx;
+  font-weight: 800;
+}
+
+.action-text {
+  flex: 1;
+  padding-top: 5rpx;
+}
+
+.warning-note {
+  margin: 27rpx 7rpx 0;
+  padding: 4rpx 27rpx;
+  border-left: 6rpx solid #d88a50;
+}
+
+.warning-title,
+.warning-copy {
+  display: block;
+  color: #6f5b4b;
+  font-size: 20rpx;
+  line-height: 1.65;
+}
+
+.warning-title {
+  margin-bottom: 5rpx;
+  color: #87532f;
+  font-weight: 700;
+}
