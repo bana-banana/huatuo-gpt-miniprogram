@@ -1,6 +1,6 @@
 # 华佗 GPT · 深港医助
 
-这是微信小程序和 Python 网关的项目共创版。原型围绕深港就医信息查询，包含对话、分诊结果和费用展示页面。仓库附有演示数据，供修改界面和核对接口。示例不代表医院报价、排期或诊疗意见；请勿用真实个人或健康资料联调。
+这是微信小程序和 Python 网关的项目共创版。原型围绕深港就医信息查询，包含对话、分诊结果和费用展示页面。仓库附有演示数据及[可公开查阅的深港就医资料](backend/knowledge/README.md)。请勿用真实个人或健康资料联调。
 
 ```text
 miniprogram/   微信小程序（聊天、分诊结果、费用页）
@@ -21,13 +21,13 @@ cd backend
 python -m hfa_gateway.server
 ```
 
-打开 `http://127.0.0.1:8090/api/fee-table` 可核对随附的两条虚构费用。默认只监听本机，模型关闭；`/api/health` 会返回 HTTP 503，响应中的 `gateway: "ok"` 表示网关已启动，`ready: false` 表示模型尚未就绪。共创版没有附带真实医院、医生和预约数据。
+打开 `http://127.0.0.1:8090/api/fee-table` 可核对随附的两条虚构费用。默认只监听本机，模型关闭；`/api/health` 会返回 HTTP 503，响应中的 `gateway: "ok"` 表示网关已启动，`ready: false` 表示模型尚未就绪。随附的两条普通门诊预约规则可供启用模型后的预约资料查询使用；医院入口和官方收费出处可直接在[资料页](backend/knowledge/README.md)查看。
 
 小程序要走本机网关时，把 `miniprogram/config/runtime.js` 的 `mode` 改为 `"api"`，并在微信开发者工具的本地设置里为这次联调关闭合法域名校验。真机和正式版需要配置微信认可的 HTTPS 域名。`127.0.0.1` 仅指当前运行设备，不能用手机访问电脑的本机地址。
 
 启动网关前设置 `HFA_ENABLE_MODEL=1` 才会启用模型请求。本地华佗模型服务需提供 `/health`、`/v1/chat/completions`、`/v1/models` 和 `/props`，并使用别名 `HuatuoGPT2-7B-Q4_K`。默认模型地址为 `http://127.0.0.1:8080`，可用 `HFA_LLM_BASE` 修改。`HFA_MODEL_DIR` 指向独立模型目录；身份检查会核对该目录下的 `models/HuatuoGPT2-7B-Q4_K.gguf`。旧接口需要的基础提示词也由组员在此目录的 `prompts/` 自行放置。
 
-原项目的真实知识数据单独交接。审核授权和内容后，将其保存在仓库外，用 `HFA_KNOWLEDGE_DIR` 指向该目录，并保留 `backend/knowledge/` 所示的文件结构。连接模型或替换知识库后，先用虚构输入检查效果。
+原项目的院方目录和内部整理表单独交接。将获授权的资料保存在仓库外，用 `HFA_KNOWLEDGE_DIR` 指向该目录，并保留 `backend/knowledge/` 所示的文件结构。连接模型或替换知识库后，先用虚构输入检查效果。
 
 ## 接口入口
 

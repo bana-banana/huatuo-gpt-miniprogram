@@ -1,0 +1,59 @@
+{
+  "version": "2026-12-14-public-general-outpatient-v1",
+  "records": [
+    {
+      "kind": "appointment",
+      "region": "香港",
+      "institution": "香港医管局家庭医学门诊（前称普通科门诊）",
+      "clinic_scope": "general_outpatient",
+      "is_realtime": false,
+      "source_ids": ["HK_FMOC"],
+      "fields": {
+        "服务范围": "香港医管局家庭医学诊所的偶发性疾病预约服务",
+        "预约规则": "可通过电话系统或 HA Go 预约未来 24 小时的诊症时段",
+        "适用边界": "须以成功预约的时段为准；该预约窗口不含找到号源所花的时间",
+        "核查日期": "2026-12-14",
+        "规则发布日期": ""
+      }
+    },
+    {
+      "kind": "appointment",
+      "region": "深圳",
+      "institution": "香港大学深圳医院",
+      "clinic_scope": "general_outpatient",
+      "is_realtime": false,
+      "source_ids": ["SZ_HKU_GENERAL"],
+      "fields": {
+        "服务范围": "香港大学深圳医院全科普通门诊预约",
+        "预约规则": "全科门诊提前一周开放预约",
+        "适用边界": "现场预约不保证当天就诊；成功预约后的间隔取决于选定时段",
+        "核查日期": "2026-12-14",
+        "规则发布日期": "2022-03-07"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "kind": "source",
+      "source_ids": ["HK_FMOC"],
+      "fields": {
+        "机构": "香港医院管理局",
+        "资料": "家庭醫學門診服務簡介",
+        "链接": "https://www.ha.org.hk/visitor/ha_view_content.asp?Parent_ID=10042&Content_ID=10052&Dimension=100&Lang=CHIB5&Ver=HTML&Change_Page=1",
+        "时间口径": "网页未标明规则发布日期；只说明预约窗口",
+        "核查日期": "2026-12-14"
+      }
+    },
+    {
+      "kind": "source",
+      "source_ids": ["SZ_HKU_GENERAL"],
+      "fields": {
+        "机构": "香港大学深圳医院",
+        "资料": "常见问题",
+        "链接": "https://www.hku-szh.org/xgdxszyy/jyzn/cjwt/content/post_765133.html",
+        "时间口径": "网页发布于 2022-03-07；只说明预约规则",
+        "核查日期": "2026-12-14"
+      }
+    }
+  ]
+}
