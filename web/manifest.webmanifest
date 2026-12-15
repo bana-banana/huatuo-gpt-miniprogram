@@ -1,0 +1,19 @@
+{
+  "name": "深港医助 · 跨境就医网页版",
+  "short_name": "深港医助",
+  "description": "智能问诊、初诊小结、费用预估、跨境就医准备与医院路线规划。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f4",
+  "theme_color": "#176f65",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

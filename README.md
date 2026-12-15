@@ -1,15 +1,17 @@
 # 华佗 GPT · 深港医助
 
-这是微信小程序和 Python 网关的项目共创版。原型围绕深港就医信息查询，包含对话、分诊结果和费用展示页面。仓库附有演示数据及[可公开查阅的深港就医资料](backend/knowledge/README.md)。请勿用真实个人或健康资料联调。
+**新版网页前端（2026-12-15）在 [`web/`](web/)，原微信小程序仍在 [`miniprogram/`](miniprogram/)。** 两个前端各有自己的入口和配置，请分别运行和维护。
+
+| 前端 | 如何打开 | 配置文件 |
+| --- | --- | --- |
+| [深港医助网页版](web/README.md) | 用浏览器预览 `web/index.html` | `web/runtime-config.js` |
+| [微信小程序](miniprogram/) | 用微信开发者工具导入 `miniprogram/` | `miniprogram/config/runtime.js` |
+
+仓库还包含 [Python 网关](backend/)、演示数据及[可公开查阅的深港就医资料](backend/knowledge/README.md)。请勿用真实个人或健康资料联调。
 
 小程序接入已发布的 HuatuoGPT2-7B 模型进行推理，项目记录未显示本团队另外训练或微调模型。参见[训练数据来源](docs/training-data.md)，其中列出上游公开的两个数据集及其版本。
 
-```text
-miniprogram/   微信小程序（聊天、分诊结果、费用页）
-backend/       Python HTTP 网关与随附的联调数据
-```
-
-## 先预览小程序
+## 预览微信小程序
 
 1. 克隆本仓库，用微信开发者工具导入 `miniprogram/` 目录，选择测试号，或使用你有权限的 AppID。仓库不会带入原项目的 AppID 和开发者本机设置。
 2. 点击「编译」。默认使用本地演示数据，不需要启动 Python 网关或下载模型。
