@@ -8,15 +8,10 @@
   "use strict";
 
   const DEFAULT_EXCHANGE_RATE = 1.08;
-  const DEFAULT_PATHS = {
-    health: "/api/health",
-    triage: "/api/triage/chat",
-    price: "/api/price",
-    voice: "/api/voice/transcribe",
-    travelRoutes: "/api/travel/routes",
-    feeTable: "/api/fee-table",
-    contextBudget: "/api/context-budget"
-  };
+  const DEFAULT_PATHS = Object.freeze({
+    health: "/api/health", consent: "/api/consent", revoke: "/api/revoke",
+    triage: "/api/triage/chat", price: "/api/price"
+  });
 
   const insurancePlans = [
     {
@@ -114,23 +109,7 @@
     }
   };
 
-  const defaultTriage = {
-    level: "soon",
-    source: "mock",
-    title: "建议今日就医",
-    description: "症状信息需要线下评估，建议在今日内前往全科或内科。",
-    department: "全科 / 内科",
-    visitWindow: "今日 4 小时内",
-    summary: ["头痛、发热", "持续 1-3 天", "未发现紧急危险信号"],
-    actions: [
-      "携带港澳身份证件及常用药物清单",
-      "记录体温变化和伴随症状",
-      "优先选择支持港澳居民就诊的三甲医院"
-    ],
-    riskFlags: [],
-    lowConfidence: false,
-    elapsedSec: 0
-  };
+  const defaultTriage = { title: "", department: "", summary: [], actions: [], riskFlags: [] };
 
   const hospitals = [
     {
@@ -218,38 +197,16 @@
       status: "深港跨境就医助手在线",
       routeFrom: "香港",
       routeTo: "深圳",
-      reset: "重新开始",
-      records: "问诊记录",
+      reset: "新对话",
       eyebrow: "跨境就医 · 初诊分流",
       introLine1: "先了解症状，",
       introLine2: "再决定下一步。",
       introCopy: "从香港出发到深圳就诊，我会帮你整理症状、准备材料并估算人民币与港币费用。",
       starterHeadache: "头痛、发热",
       starterChest: "胸闷、心悸",
-      starterRecords: "问诊记录",
       inputPlaceholder: "描述你的症状或就医需求",
       inputLabel: "输入消息",
       send: "发送",
-      add: "添加附件（演示）",
-      modeKeyboard: "键盘输入",
-      modeVoice: "语音模式",
-      voiceCantonese: "粤语",
-      voiceMandarin: "普通话",
-      holdToTalk: "点击开始录音",
-      releaseStop: "点击结束录音",
-      voiceListening: "正在聆听",
-      voiceRecognizing: "正在识别语音",
-      voiceRecognized: "识别完成，请确认后发送",
-      voiceDemo: "演示转写已完成，真实模式将上传音频给后端识别",
-      voiceTooShort: "说话时间太短，请重新录制",
-      voiceResultTitle: "识别结果",
-      voiceRetry: "重新录制",
-      voiceSend: "发送识别结果",
-      voicePermissionDenied: "需要麦克风权限才能使用语音模式",
-      voiceUnsupported: "当前浏览器不支持麦克风录音，请改用键盘输入",
-      voiceNoFile: "没有取得录音文件，请重试",
-      voiceNoSpeech: "没有识别到清晰的语音，请重试",
-      voiceFailed: "语音识别失败，请重试",
       safety: "AI 建议仅作分诊参考，紧急情况请立即就医",
       viewResult: "查看初诊结论",
       viewPrice: "查看费用明细",
@@ -258,18 +215,18 @@
       waitInitial: "正在整理病情…",
       waitSecond: "正在核对本地就诊信息…",
       waitLong: "还在整理，请稍候",
-      waitSummary: "模型正在完成小结，请不要重复提交",
+      waitSummary: "正在核对回答，请不要重复提交",
       priceWait: "正在估算费用…",
-      backendContinue: "收到。当前演示版会先按既有问诊流程生成结果，正式接入后将由后端返回针对性回复。"
+      backendContinue: "请继续补充症状或就医需求。"
     },
     records: {
-      overline: "个人就医存档",
+      overline: "当前页面 · 临时记录",
       title: "问诊记录",
       back: "返回智能问诊",
       searchPlaceholder: "搜索症状、科室、医院或日期",
       countSuffix: "条记录",
       emptyTitle: "还没有问诊记录",
-      emptyCopy: "完成一次智能问诊后，初诊结果、费用测算和就医助手进度会自动归档在这里。",
+      emptyCopy: "生成初诊小结后，就可以在这里查看。",
       searchEmptyTitle: "没有匹配的记录",
       searchEmptyCopy: "换一个关键词试试，或开始新的智能问诊。",
       startConsultation: "开始智能问诊",
@@ -281,11 +238,11 @@
       journeyReady: "已选医院路线",
       journeyActive: "就医进行中",
       journeyDone: "流程已完成",
-      archiveNote: "问诊、费用和就医进度只保存在当前浏览器。",
+      archiveNote: "记录仅在当前页面临时保留。",
       noDetail: "尚无科室信息"
     },
     record: {
-      overline: "某次问诊存档",
+      overline: "临时问诊记录",
       tabsLabel: "问诊记录内容",
       diagnosisTab: "初诊结果",
       pricingTab: "费用预估",
@@ -297,7 +254,7 @@
       consultationAnswers: "问诊信息",
       showConversation: "查看对话摘要",
       hideConversation: "收起对话摘要",
-      restart: "重新问诊",
+      restart: "新对话",
       nextPricing: "下一步：费用预估",
       backDiagnosis: "返回初诊结果",
       nextPreparation: "下一步：准备清单",
@@ -305,7 +262,7 @@
       nextJourney: "下一步：选择医院与路线",
       backPreparation: "返回准备清单",
       deleteRecord: "删除记录",
-      savedNote: "本次问诊、费用测算和就医进度已自动归档。",
+      savedNote: "新对话会保留本页记录。15 分钟未提交、刷新浏览器或关闭网页后清除。",
       noRecordTitle: "找不到这条问诊记录",
       noRecordCopy: "记录可能已被删除，请返回问诊记录列表。"
     },
@@ -314,7 +271,7 @@
       title: "症状小结",
       currentAdvice: "当前建议",
       demoResult: "演示结果",
-      realResult: "真实后端结果",
+      realResult: "AI 分诊参考",
       riskBannerTitle: "风险提示",
       lowConfidence: "本结果由系统自动整理，可能存在偏差。",
       elapsedPrefix: "本次响应耗时",
@@ -336,12 +293,12 @@
       institution: "深圳三甲医院",
       title: "费用预估",
       demoEstimate: "演示估算",
-      backendEstimate: "后端估算",
+      backendEstimate: "示例估算",
       estimateLabel: "预计个人自付费用",
       estimateCaptionCny: "人民币 · 含挂号、检查及常规用药",
-      estimateCaptionHkd: "港币 · 按演示汇率换算，实际以结算为准",
-      apiCaptionCny: "人民币 · 后端费用清单，实际以医院结算为准",
-      apiCaptionHkd: "港币 · 按演示汇率换算，实际以结算为准",
+      estimateCaptionHkd: "港币 · 虚构示例，按演示汇率换算",
+      apiCaptionCny: "人民币 · 虚构示例，不代表实际收费",
+      apiCaptionHkd: "港币 · 虚构示例，按演示汇率换算",
       policyCaption: "已叠加所选医保与优惠政策（演示测算）",
       rateNote: "演示汇率：1 CNY ≈ 1.08 HKD，不用于结算",
       currencyCny: "人民币 ¥",
@@ -354,7 +311,7 @@
       breakdownEyebrow: "费用构成",
       breakdownTitle: "钱会花在哪里",
       demoData: "演示数据",
-      apiData: "后端清单",
+      apiData: "示例清单",
       coveredPrefix: "已匹配",
       coveredSuffix: "项",
       unmatchedPrefix: "未匹配",
@@ -366,9 +323,9 @@
       back: "返回初诊结果",
       selectedHospitalPrefix: "当前医院",
       hospitalPriceNote: "当前费用目录为课程示例，尚未按所选医院分别校准。",
-      apiHint: "在咨询中描述具体就诊项目后，可生成后端费用清单。",
+      apiHint: "仅在本机查询示例价格，不会将此处的输入发给模型服务。",
       goChat: "去咨询",
-      noBreakdown: "后端未返回可展示的费用明细。",
+      noBreakdown: "示例目录暂无费用明细。",
       insuranceEyebrow: "医保测算",
       insuranceTitle: "医保类型（演示）",
       policiesEyebrow: "减免条件",
@@ -381,14 +338,14 @@
       selfPay: "预计个人自付",
       insuranceNotePrefix: "医保说明",
       demoPolicyNote: "医保报销与优惠均为演示参数，实际以医院结算、医保目录和资格审核为准。",
-      projectTitle: "后端费用项目",
-      projectPlaceholder: "输入就诊项目，如补牙、血常规检查",
-      projectButton: "生成后端清单",
-      projectHint: "将调用现有 /api/price 接口；后端目录价再叠加本地演示医保与优惠。",
+      projectTitle: "本机示例费用目录",
+      projectPlaceholder: "普通门诊诊查费或专家门诊挂号费",
+      projectButton: "查询示例价格",
+      projectHint: "只向本机查询项目名称，不发给模型服务。随附价格为虚构示例。",
       projectExamples: "快速填入：补牙、血常规检查",
       breakdownSelfPay: "预计自付",
       breakdownCatalog: "目录价",
-      backendPolicyNote: "当前目录价来自后端费用清单；医保和优惠为网页端演示测算。",
+      backendPolicyNote: "价格、医保和优惠仅供演示，实际费用请向医院核实。",
       itemUnit: "项"
     },
     journey: {
@@ -558,7 +515,7 @@
       locationRefresh: "更新位置",
       demoLocationButton: "使用示例位置",
       demoLocationNote: "示例位置：香港西九龙",
-      privacyNote: "位置只用于路线规划，不写入费用结果；真实路线由后端地图服务计算。",
+      privacyNote: "仅在本机估算路线，不上传位置。",
       distanceLabel: "最近路线",
       distancePending: "待规划",
       durationSuffix: "分钟",
@@ -641,6 +598,13 @@
   });
 
   const traditionalPhrases = [
+    ["隐私", "隱私"], ["授权", "授權"], ["撤回", "撤回"], ["清除", "清除"],
+    ["个人信息", "個人資料"], ["敏感信息", "敏感資料"], ["信息", "資料"],
+    ["关闭", "關閉"], ["发送", "發送"], ["传输", "傳輸"], ["处理", "處理"],
+    ["浏览器", "瀏覽器"], ["单独", "單獨"], ["记录", "記錄"], ["证件", "證件"],
+    ["页面", "頁面"], ["仅", "僅"], ["对话", "對話"], ["共享", "共享"],
+    ["删除", "刪除"], ["境外", "境外"], ["当次", "當次"], ["服务", "服務"],
+    ["麦克风", "麥克風"], ["摄像头", "鏡頭"], ["数据", "數據"], ["永久", "永久"],
     ["哪里", "哪裡"],
     ["里面", "裡面"],
     ["简体", "簡體"],
@@ -687,46 +651,6 @@
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
-  }
-
-  function createSessionId(prefix = "web") {
-    return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-  }
-
-  function createTriage(input = {}) {
-    const urgent = input.redFlags === "高热不退" || input.redFlags === "呼吸困难";
-    if (urgent) {
-      return {
-        level: "urgent",
-        source: "mock",
-        title: "建议尽快就医",
-        description: "你提到需要优先排查的危险信号，建议立即前往急诊或联系急救。",
-        department: "急诊 / 内科",
-        visitWindow: "立即",
-        summary: [
-          input.symptom || "头痛、发热",
-          `持续 ${input.duration || "1-3 天"}`,
-          `危险信号：${input.redFlags}`
-        ],
-        actions: [
-          "立即停止自行驾车，必要时呼叫急救",
-          "整理用药、过敏和既往病史",
-          "携带证件并由家属或朋友陪同"
-        ],
-        riskFlags: [input.redFlags],
-        lowConfidence: false,
-        elapsedSec: 0
-      };
-    }
-
-    return {
-      ...clone(defaultTriage),
-      summary: [
-        input.symptom || "头痛、发热",
-        `持续 ${input.duration || "1-3 天"}`,
-        `${input.redFlags || "未发现紧急危险信号"} · ${input.history || "无基础病"}`
-      ]
-    };
   }
 
   function getDefaultTriage() {
@@ -1112,16 +1036,6 @@
     return error;
   }
 
-  function normalizeConfig(input = {}) {
-    return {
-      mode: input.mode === "api" ? "api" : "mock",
-      baseUrl: typeof input.baseUrl === "string" ? input.baseUrl.replace(/\/+$/, "") : "",
-      apiToken: typeof input.apiToken === "string" ? input.apiToken : "",
-      timeoutMs: Number(input.timeoutMs) > 0 ? Number(input.timeoutMs) : 120000,
-      paths: { ...DEFAULT_PATHS, ...(input.paths || {}) }
-    };
-  }
-
   function textList(value) {
     if (Array.isArray(value)) return value.filter(Boolean).map((item) => String(item));
     if (!value) return [];
@@ -1154,7 +1068,7 @@
         (urgent ? "当前信息提示需要尽快线下处理。" : "建议结合线下医生判断安排就诊。"),
       department,
       visitWindow: urgent ? "立即" : routine ? "常规门诊" : "1~3 天内",
-      summary: summary.length ? summary : [json["病情摘要"] || "后端已生成初诊小结"],
+      summary: summary.length ? summary : [json["病情摘要"] || "已生成初诊小结"],
       actions: actions.length ? actions : ["请结合线下医生建议安排就诊"],
       riskFlags,
       lowConfidence: Boolean(data.low_confidence),
@@ -1184,7 +1098,7 @@
       reply: data.reply || "",
       low: numberValue(total["下限"]) || fallbackLow,
       high: numberValue(total["上限"]) || fallbackHigh,
-      note: "费用由后端根据本地示例价格表生成，实际以医院结算为准。",
+      note: "以上为虚构价格，实际费用请向医院核实。",
       breakdown,
       unmatched: Array.isArray(bill["未命中"]) ? bill["未命中"] : [],
       coveredCount:
@@ -1196,226 +1110,90 @@
     };
   }
 
-  function mockVoiceText(language) {
-    return language === "yue-Hant-HK"
-      ? "我阿婆七十三岁，昨晚开始说胸口闷，已经三个钟。"
-      : "我头痛发热两天了，想咨询内科。";
-  }
-
   function createServices(inputConfig = {}, options = {}) {
-    const config = normalizeConfig(inputConfig);
-    const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
+    const fetchImpl = options.fetchImpl || fetch;
+    let token = "";
+    let generation = 0;
+    const pending = new Set();
 
-    async function request(path, requestOptions = {}) {
-      if (!fetchImpl) throw createError("FETCH_UNAVAILABLE", "当前环境不支持网络请求");
-      const url = /^https?:\/\//.test(path)
-        ? path
-        : `${config.baseUrl}${path}`;
-      const headers = { ...(requestOptions.headers || {}) };
-      let body;
-      if (requestOptions.data !== undefined) {
-        headers["Content-Type"] = "application/json";
-        body = JSON.stringify(requestOptions.data);
-      } else if (requestOptions.body !== undefined) {
-        body = requestOptions.body;
-      }
-      if (config.apiToken && path !== config.paths.health && !headers["X-HFA-Token"]) {
-        headers["X-HFA-Token"] = config.apiToken;
-      }
-
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller
-        ? setTimeout(() => controller.abort(), config.timeoutMs)
-        : null;
-      let response;
+    async function request(path, data, auth = "") {
+      const controller = new AbortController();
+      const closing = path === DEFAULT_PATHS.revoke;
+      // A new consultation cancels its predecessor's work, not the page's health check.
+      if (!closing && path !== DEFAULT_PATHS.health) pending.add(controller);
+      const timer = setTimeout(() => controller.abort(), inputConfig.timeoutMs || 120000);
       try {
-        response = await fetchImpl(url, {
-          method: requestOptions.method || "GET",
-          headers,
-          body,
-          signal: controller ? controller.signal : undefined
+        const headers = {};
+        if (auth) headers["X-Consultation"] = auth;
+        if (data) headers["Content-Type"] = "application/json";
+        const response = await fetchImpl(path, {
+          method: data ? "POST" : "GET", headers, body: data && JSON.stringify(data),
+          signal: controller.signal, credentials: "omit", redirect: "error",
+          mode: "same-origin", keepalive: closing, cache: "no-store"
         });
-      } catch (error) {
-        if (error && error.name === "AbortError") {
-          throw createError("TIMEOUT", "等待时间超过后端超时限制，请先不要连续重试");
+        const payload = await response.json();
+        if (path === DEFAULT_PATHS.health && payload?.data?.gateway === "ok") return payload.data;
+        if (!response.ok || payload?.ok !== true) {
+          throw createError(payload?.error?.code || "REQUEST_FAILED",
+            payload?.error?.message || "这次请求没有完成。");
         }
-        throw createError("NETWORK_ERROR", (error && error.message) || "网络连接失败");
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-
-      const contentType = response.headers && response.headers.get
-        ? response.headers.get("content-type") || ""
-        : "";
-      let payload = {};
-      if (response.status !== 204) {
-        if (contentType.includes("application/json")) {
-          payload = await response.json().catch(() => ({}));
-        } else {
-          const raw = await response.text();
-          try {
-            payload = raw ? JSON.parse(raw) : {};
-          } catch {
-            payload = { raw };
-          }
-        }
-      }
-
-      const errorInfo = payload && payload.error ? payload.error : {};
-      const isHealth = path === config.paths.health;
-      const healthyGateway =
-        isHealth &&
-        response.status === 503 &&
-        (payload.gateway === "ok" || (payload.data && payload.data.gateway === "ok"));
-      if (healthyGateway) {
-        const data = payload.data || payload;
-        return { ...data, gateway: "ok", ready: false };
-      }
-      if (response.status === 401) {
-        throw createError("UNAUTHORIZED", "访问口令错误，请检查后端鉴权配置");
-      }
-      if (response.status === 503) {
-        throw createError(
-          errorInfo.code || "SERVICE_UNAVAILABLE",
-          errorInfo.code === "BUSY"
-            ? "后端正在处理另一位用户的请求，请稍后再试"
-            : "模型服务暂时不可用，请稍后重试",
-          errorInfo.detail
-        );
-      }
-      if (!response.ok) {
-        throw createError(
-          errorInfo.code || `HTTP_${response.status}`,
-          errorInfo.message || `后端返回 HTTP ${response.status}`,
-          errorInfo.detail
-        );
-      }
-      if (payload && payload.ok === false) {
-        throw createError(
-          errorInfo.code || "BUSINESS_ERROR",
-          errorInfo.message || "后端返回业务错误",
-          errorInfo.detail
-        );
-      }
-      if (payload && Object.prototype.hasOwnProperty.call(payload, "data")) {
         return payload.data;
+      } catch (err) {
+        if (err.name === "AbortError") throw createError("TIMEOUT", "请求已停止或超时。");
+        if (typeof err.code === "string") throw err;
+        throw createError("UNREACHABLE", "未能连接本机服务，请检查启动窗口。");
+      } finally {
+        pending.delete(controller);
+        clearTimeout(timer);
       }
-      return payload;
     }
 
-    function isApiMode() {
-      return config.mode === "api";
-    }
-
-    function health() {
-      return request(config.paths.health);
-    }
-
-    function sendTriage({ sessionId, text, forceSummary = false }) {
-      return request(config.paths.triage, {
-        method: "POST",
-        data: {
-          session_id: sessionId,
-          text,
-          force_summary: Boolean(forceSummary)
-        }
-      }).then((data) => ({
-        ...data,
-        view: data.phase === "summary" ? mapTriage(data) : null
-      }));
-    }
-
-    function requestPrice({ text, payCondition = "自费", forcePlan = true }) {
-      return request(config.paths.price, {
-        method: "POST",
-        data: {
-          text,
-          pay_condition: payCondition,
-          force_plan: Boolean(forcePlan)
-        }
-      }).then((data) => ({
-        ...data,
-        view: data.phase === "plan" ? mapPrice(data) : null
-      }));
-    }
-
-    function transcribeVoice({ blob, language, filename } = {}) {
-      if (!isApiMode()) {
-        return new Promise((resolve) => {
-          setTimeout(
-            () =>
-              resolve({
-                text: mockVoiceText(language),
-                language,
-                confidence: 0.92,
-                mock: true
-              }),
-            520
-          );
-        });
+    async function consent(version, health, provider, transfer) {
+      const before = ++generation;
+      const result = await request(DEFAULT_PATHS.consent, { version, health, provider, transfer });
+      if (!result.token || generation !== before) {
+        if (result.token) await request(DEFAULT_PATHS.revoke, {}, result.token).catch(() => {});
+        throw createError("CONSENT_EXPIRED", "授权已结束。");
       }
-      if (!blob) {
-        return Promise.reject(createError("VOICE_REQUIRED", "没有取得录音文件，请重试"));
-      }
-      const formData = new FormData();
-      formData.append("file", blob, filename || "voice-recording.webm");
-      formData.append("language", language || "zh-CN");
-      return request(config.paths.voice, {
-        method: "POST",
-        body: formData
-      }).then((data) => ({
-        text: String(data.text || "").trim(),
-        language: data.language || language,
-        confidence: data.confidence,
-        durationSec: data.duration_sec,
-        mock: false
-      }));
+      token = result.token;
     }
 
-    function calculateRoutes({ origin, mode = "hsr" } = {}) {
-      if (!origin) {
-        return Promise.reject(createError("LOCATION_REQUIRED", "请先获取当前位置"));
-      }
-      const hospitalList = getHospitals();
-      if (!isApiMode()) {
-        return Promise.resolve({
-          provider: "demo",
-          routes: demoRoutes({ origin, hospitalList, mode })
-        });
-      }
+    function revoke() {
+      generation += 1;
+      const old = token;
+      token = "";
+      pending.forEach((task) => task.abort());
+      return old ? request(DEFAULT_PATHS.revoke, {}, old) : Promise.resolve();
+    }
 
-      return request(config.paths.travelRoutes, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        data: {
-          origin,
-          mode,
-          destinations: hospitalList.map((hospital) => ({
-            id: hospital.id,
-            transfer:
-              mode === "border"
-                ? { latitude: hospital.borderLatitude, longitude: hospital.borderLongitude }
-                : { latitude: hospital.stationLatitude, longitude: hospital.stationLongitude },
-            destination: { latitude: hospital.latitude, longitude: hospital.longitude }
-          }))
-        }
-      }).then((data) => ({
-        provider: data.provider || "api",
-        routes: normalizeRoutes(data, hospitalList)
-      }));
+    async function protectedRequest(path, text) {
+      if (!token) throw createError("CONSENT_EXPIRED", "请先确认本次授权。");
+      const previous = generation;
+      const data = await request(path, { text }, token);
+      if (previous !== generation) throw createError("CONSENT_EXPIRED", "授权已结束。");
+      return data;
+    }
+
+    async function sendTriage({ text }) {
+      const data = await protectedRequest(DEFAULT_PATHS.triage, text);
+      return { ...data, view: data.phase === "summary" ? mapTriage(data) : null };
+    }
+
+    async function requestPrice({ text }) {
+      const data = await protectedRequest(DEFAULT_PATHS.price, text);
+      return { ...data, view: data.phase === "plan" ? mapPrice(data) : null };
+    }
+
+    async function calculateRoutes({ origin, mode = "hsr" }) {
+      if (!origin) throw createError("LOCATION_REQUIRED", "请先选择出发位置。");
+      return { provider: "demo", routes: demoRoutes({ origin, hospitalList: getHospitals(), mode }) };
     }
 
     return {
-      config,
-      isApiMode,
-      health,
-      sendTriage,
-      requestPrice,
-      transcribeVoice,
-      calculateRoutes,
-      request,
-      createSessionId,
-      createTriage,
+      isApiMode: () => true,
+      health: () => request(DEFAULT_PATHS.health),
+      consent, revoke, authorized: () => Boolean(token),
+      sendTriage, requestPrice, calculateRoutes,
       getDefaultTriage,
       getPricing,
       getExchangeRate,
@@ -1459,8 +1237,6 @@
     },
     createError,
     createServices,
-    createSessionId,
-    createTriage,
     demoRoutes,
     estimateRoute,
     formatAmount,
@@ -1477,8 +1253,6 @@
     normalizePolicyIds,
     mapPrice,
     mapTriage,
-    mockVoiceText,
-    normalizeConfig,
     normalizeRoutes,
     translate,
     translateObject

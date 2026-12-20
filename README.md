@@ -1,50 +1,45 @@
 # 华佗 GPT · 深港医助
 
-**新版网页前端（2026-12-15）在 [`web/`](web/)，原微信小程序仍在 [`miniprogram/`](miniprogram/)。** 两个前端各有自己的入口和配置，请分别运行和维护。
+**2026-12-20 网页版**包含[深港医助网页](web/)、[本机 Python 网关](backend/)和 [Windows 启动入口](启动深港医助.cmd)。启动时选择 OpenAI GPT 或 DeepSeek，一次启动只连接所选服务，已停用原华佗模型。**试用请仅使用虚构资料。** 分诊结果只作就医参考，不能替代面诊。紧急情况在香港拨 999，在内地拨 120。
 
-| 前端 | 如何打开 | 配置文件 |
-| --- | --- | --- |
-| [深港医助网页版](web/README.md) | 用浏览器预览 `web/index.html` | `web/runtime-config.js` |
-| [微信小程序](miniprogram/) | 用微信开发者工具导入 `miniprogram/` | `miniprogram/config/runtime.js` |
+原[微信小程序](miniprogram/)独立保留。用微信开发者工具导入该目录即可运行默认的离线演示。它的旧 API 与新版网页网关不兼容；如需维护旧接口，可查阅[上一版源码和配置说明](https://github.com/bana-banana/huatuo-gpt-miniprogram/tree/afa311c60632ff32bec6a3a153d5829a3b69f986)。
 
-仓库还包含 [Python 网关](backend/)、演示数据及[可公开查阅的深港就医资料](backend/knowledge/README.md)。请勿用真实个人或健康资料联调。
+## 在 Windows 上启动
 
-小程序接入已发布的 HuatuoGPT2-7B 模型进行推理，项目记录未显示本团队另外训练或微调模型。参见[训练数据来源](docs/training-data.md)，其中列出上游公开的两个数据集及其版本。
+下载仓库 ZIP 后先完整解压，保留 `web/` 和 `backend/` 的相对位置。不要直接打开 `web/index.html`。
 
-## 预览微信小程序
+1. 双击本目录的 **[启动深港医助.cmd](启动深港医助.cmd)**。需要可从命令行使用的 Python 3.10 或更高版本，无须安装第三方依赖。
+2. 在本机启动窗口选择：**1 = OpenAI GPT**（直接回车），**2 = DeepSeek Flash**（`deepseek-flash`），**3 = DeepSeek Pro**（`deepseek-v4-pro`）。选择后按回车。DeepSeek 两个型号使用同一种 [DeepSeek 开放平台密钥](https://platform.deepseek.com/api_keys)，按[官方价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)分别计费。
+3. **首次使用时**，在对应服务的“API 密钥”提示处粘贴密钥并按回车，输入不会显示。验证成功后自动加密保存到当前用户在本机的 Windows 凭据管理器。**以后选择对应服务即可复用**。DeepSeek Flash 和 Pro 共用一把密钥，OpenAI 单独保存。选 GPT 时，模型名称直接回车使用 [gpt-6.1-terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)，也可指定兼容的 GPT 型号。
+4. 保留启动窗口，使用**自动打开的新页面**。如果浏览器没有自动打开，复制窗口显示的本机网址。默认使用 127.0.0.1:8000；端口占用时自动换用空闲端口，旧预览页不会接入刚输入的密钥。
+5. 可以用虚构的“头痛”“两天”“28 岁”逐轮试用。第一次发送需分别同意健康信息处理和向当前所选服务传输。结束时在隐私保护中心清空本页，回到启动窗口按 Ctrl+C 退出。
 
-1. 克隆本仓库，用微信开发者工具导入 `miniprogram/` 目录，选择测试号，或使用你有权限的 AppID。仓库不会带入原项目的 AppID 和开发者本机设置。
-2. 点击「编译」。默认使用本地演示数据，不需要启动 Python 网关或下载模型。
+点击右上角 **＋ 新对话** 会结束当前会话和授权，保留本页已生成的记录。电脑端从左侧进入“问诊记录”，窄屏从输入框上方进入。单条删除只作用于所选记录。刷新浏览器、关闭页面或 15 分钟未提交会清除本页记录。
 
-## 联调网关
+“已配置”表示已向所选服务核对模型访问权限，实际生成还需可用额度和生成权限。问诊可能多次调用模型进行理解、追问和复核。若余额不足或调用失败，网关会返回错误，不会切换到另一家服务。选 **0** 可跳过读取密钥，仅预览界面。首次输入密钥时留空也可预览。
 
-网关使用 Python 3.10+ 的标准库。在仓库根目录运行：
+切换服务请先撤回并清空，停止启动窗口后重新启动。页面会显示所选模型，隐私提示和授权跟随本次选择。授权和问诊上下文不会在服务间复用。
 
-```sh
-cd backend
-python -m hfa_gateway.server
-```
+## 管理本机密钥
 
-打开 `http://127.0.0.1:8090/api/fee-table` 可核对随附的两条虚构费用。默认只监听本机，模型关闭；`/api/health` 会返回 HTTP 503，响应中的 `gateway: "ok"` 表示网关已启动，`ready: false` 表示模型尚未就绪。随附的两条普通门诊预约规则可供启用模型后的预约资料查询使用；医院入口和官方收费出处可直接在[资料页](backend/knowledge/README.md)查看。
+在启动菜单选 **4**，再选 **1** 可更换并启动，选 **2** 可删除指定服务的本机密钥。新密钥需通过模型访问检查才会替换旧值。删除本机密钥不会注销服务商的密钥或停止已运行的进程。需要立即停止使用时请同时关闭旧启动窗口。
 
-小程序要走本机网关时，把 `miniprogram/config/runtime.js` 的 `mode` 改为 `"api"`，并在微信开发者工具的本地设置里为这次联调关闭合法域名校验。真机和正式版需要配置微信认可的 HTTPS 域名。`127.0.0.1` 仅指当前运行设备，不能用手机访问电脑的本机地址。
+凭据保存在当前 Windows 用户的“凭据管理器 → Windows 凭据 → 普通凭据”中，名称以 `ShenGangMedicalAssistant/` 开头。项目和网页中不保存密钥。若系统凭据存储不可用，启动器会提示仅本次使用。
 
-启动网关前设置 `HFA_ENABLE_MODEL=1` 才会启用模型请求。本地华佗模型服务需提供 `/health`、`/v1/chat/completions`、`/v1/models` 和 `/props`，并使用别名 `HuatuoGPT2-7B-Q4_K`。默认模型地址为 `http://127.0.0.1:8080`，可用 `HFA_LLM_BASE` 修改。`HFA_MODEL_DIR` 指向独立模型目录；身份检查会核对该目录下的 `models/HuatuoGPT2-7B-Q4_K.gguf`。旧接口需要的基础提示词也由组员在此目录的 `prompts/` 自行放置。
+## 数据与范围
 
-原项目的院方目录和内部整理表单独交接。将获授权的资料保存在仓库外，用 `HFA_KNOWLEDGE_DIR` 指向该目录，并保留 `backend/knowledge/` 所示的文件结构。连接模型或替换知识库后，先用虚构输入检查效果。
+- [隐私与授权说明](docs/privacy.md)列明收集项目、使用目的、接收方、时间限制、撤回与旧缓存处理。
+- [网页版](web/README.md)与后端同源运行。仅支持本机试用，未做公网账户体系或临床有效性验证。
+- [随附目录](backend/knowledge/README.md)包含公开预约资料；费用目录只有两条虚构样例。路线、医保和优惠均为演示。
+- [后端规则复用与验证](docs/backend-reuse.md)说明科室、紧急度和回复复核的处理方式。[原模型资料](docs/training-data.md)只用于追溯历史。
 
-## 接口入口
+## 开发核对
 
-| 方法 | 路径 | 用途 |
-| --- | --- | --- |
-| GET | `/api/health` | 网关和模型状态 |
-| POST | `/api/triage/chat` | 多轮对话；需接入模型 |
-| GET | `/api/fee-table` | 费用目录 |
-| GET | `/api/visit-fee` | 挂号与诊查费档位 |
-| GET | `/api/cross-border?q=…` | 跨境资料查询；需另配知识数据 |
+进入 `backend` 目录，运行 `python -X utf8 -m unittest discover -s tests -v`。测试使用虚构输入和模拟 OpenAI 和 DeepSeek 响应，不需要密钥，也不证明真实模型的生成效果。推荐使用私密输入入口。开发时直接运行 `python -X utf8 -m hfa_gateway.server` 不读取 Windows 凭据，使用以下进程环境变量，凭据只读取所选服务对应的一项：
 
-仓库为组内研发原型。部署到公网前需要另行处理用户身份验证、数据保护和临床复核。
+| HFA_PROVIDER | 密钥变量 | 可选模型变量 | 默认模型 |
+| --- | --- | --- | --- |
+| openai（默认） | OPENAI_API_KEY | HFA_OPENAI_MODEL | gpt-6.1-terra |
+| deepseek | DEEPSEEK_API_KEY | HFA_DEEPSEEK_MODEL | deepseek-flash |
 
-## 一起改
-
-参见 [共创说明](CONTRIBUTING.md)。合适的第一批任务是核对小程序演示流程、补齐接口示例，以及核对各类数据的来源与使用权限。当前仓库未添加开源许可；如需公开发布，请先与项目组确认授权。
+协作规则见 [CONTRIBUTING.md](CONTRIBUTING.md)。

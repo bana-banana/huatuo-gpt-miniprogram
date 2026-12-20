@@ -65,7 +65,7 @@
                   </div>`
                 : ""
             }
-            <p class="modal-copy">${escapeHTML(t("结果、后续费用测算和就医进度都会归档到这条问诊记录中。"))}</p>
+            <p class="modal-copy">${escapeHTML(t("这是通用分诊建议，不代表医院实际接诊安排。记录仅在本页临时保留。"))}</p>
             <div class="modal-actions">
               <button class="secondary-button" type="button" data-modal-action="stay">${escapeHTML(t("先留在对话"))}</button>
               <button class="primary-button" type="button" data-modal-action="open-record" data-record-id="${escapeHTML(state.modal.recordId)}" data-record-tab="diagnosis">${escapeHTML(t("查看本次问诊结果"))}</button>
@@ -81,8 +81,10 @@
           <section class="modal-card modal-danger" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
             <div class="modal-warning-mark" aria-hidden="true">!</div>
             <p class="eyebrow">${escapeHTML(t("删除问诊记录"))}</p>
-            <h2 id="delete-modal-title">${escapeHTML(t("确定删除这条问诊存档？"))}</h2>
-            <p class="modal-copy">${escapeHTML(t("其中的初诊结果、费用测算和就医助手进度会一并删除，且无法恢复。"))}</p>
+            <h2 id="delete-modal-title">${escapeHTML(t("删除这条问诊记录？"))}</h2>
+            <p class="modal-copy">${escapeHTML(t(state.modal.recordId === state.activeRecordId
+              ? "这条记录及其费用和行程将被删除，当前对话和授权也会结束。其他记录会保留。"
+              : "只删除这条记录及其对话摘要、费用和行程。其他记录和当前对话不受影响。"))}</p>
             <div class="modal-actions">
               <button class="secondary-button" type="button" data-modal-action="stay">${escapeHTML(t("取消"))}</button>
               <button class="danger-button" type="button" data-modal-action="confirm-delete" data-record-id="${escapeHTML(state.modal.recordId)}">${escapeHTML(t("确认删除"))}</button>
@@ -169,14 +171,14 @@
             <span>${escapeHTML(ui.overline)}</span>
             <h1 id="records-title">${escapeHTML(ui.title)}</h1>
           </div>
-          ${ctx.renderLanguageButton()}
+          <div class="record-tools"><button type="button" class="privacy-mini" data-privacy>${ctx.escapeHTML(ctx.t("隐私"))}</button>${ctx.renderLanguageButton()}</div>
         </header>
         <div class="page-scroll records-scroll">
           <section class="records-intro">
             <div class="records-intro-copy">
               <p class="eyebrow">${escapeHTML(ui.overline)}</p>
-              <h2>${escapeHTML(t("每次问诊，都有完整后续"))}</h2>
-              <p>${escapeHTML(t("初诊结果、费用测算和就医助手进度自动保存在同一份档案里。"))}</p>
+              <h2>${escapeHTML(t("问诊历史"))}</h2>
+              <p>${escapeHTML(t("新对话会保留已有小结、费用和就医进度。15 分钟未提交、刷新浏览器或关闭网页后清除。"))}</p>
             </div>
             <div class="records-count">
               <strong>${state.records.length}</strong>
@@ -220,7 +222,7 @@
           <span>${escapeHTML(uiRecord.overline)}</span>
           <h1 id="record-title">${escapeHTML(ctx.t(record.title))}</h1>
         </div>
-        ${ctx.renderLanguageButton()}
+        <div class="record-tools"><button type="button" class="privacy-mini" data-privacy>${ctx.escapeHTML(ctx.t("隐私"))}</button>${ctx.renderLanguageButton()}</div>
       </header>
     `;
   }
@@ -479,12 +481,12 @@
               </div>
               <p class="project-hint">${escapeHTML(ui.projectHint)}</p>
               <div class="project-input-row">
-                <input id="priceProjectInput" type="text" maxlength="80" value="${escapeHTML(state.pricingProjectInput)}" placeholder="${escapeHTML(ui.projectPlaceholder)}" aria-label="${escapeHTML(ui.projectTitle)}" ${state.priceProcessing ? "disabled" : ""} />
-                <button type="button" class="primary-button compact-button" data-action="estimate-project" ${state.priceProcessing ? "disabled" : ""}>${escapeHTML(state.priceProcessing ? t("生成中…") : ui.projectButton)}</button>
+                <input id="priceProjectInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" value="${escapeHTML(record.priceDraft ?? record.backendPriceInput)}" placeholder="${escapeHTML(ui.projectPlaceholder)}" aria-label="${escapeHTML(ui.projectTitle)}" ${state.pricingRecordId === record.id ? "disabled" : ""} />
+                <button type="button" class="primary-button compact-button" data-action="estimate-project" ${state.pricingRecordId ? "disabled" : ""}>${escapeHTML(state.pricingRecordId === record.id ? t("生成中…") : ui.projectButton)}</button>
               </div>
               <div class="example-chips">
-                <button type="button" data-project-example="补牙">${escapeHTML(t("补牙"))}</button>
-                <button type="button" data-project-example="血常规检查">${escapeHTML(t("血常规检查"))}</button>
+                <button type="button" data-project-example="普通门诊诊查费">${escapeHTML(t("普通门诊诊查费"))}</button>
+                <button type="button" data-project-example="专家门诊挂号费">${escapeHTML(t("专家门诊挂号费"))}</button>
               </div>
             </section>`
           : ""
@@ -667,7 +669,7 @@
         <div class="location-copy">
           <p class="section-kicker">${escapeHTML(ui.locationTitle)}</p>
           <strong class="location-status">${escapeHTML(locationMap[locationState] || ui.locationIdle)}</strong>
-          <span class="route-status">${escapeHTML(routeMap[routeState] || ui.distancePending)}</span>
+          <span class="privacy-local">${ctx.escapeHTML(ctx.t("位置可选，仅在本机估算路线。"))}</span><span class="route-status">${escapeHTML(routeMap[routeState] || ui.distancePending)}</span>
         </div>
         <div class="location-actions">
           <button class="location-button" type="button" data-action="journey-locate" ${locationState === "loading" ? "disabled" : ""}>${escapeHTML(locationButtonLabel)}</button>
@@ -1037,7 +1039,7 @@
           <header class="subpage-header">
             <button class="back-button" type="button" data-go="records" aria-label="${escapeHTML(uiRecord.backToRecords)}">‹</button>
             <div class="header-center"><span>${escapeHTML(uiRecord.overline)}</span><h1 id="record-title">${escapeHTML(uiRecord.noRecordTitle)}</h1></div>
-            ${ctx.renderLanguageButton()}
+            <div class="record-tools"><button type="button" class="privacy-mini" data-privacy>${ctx.escapeHTML(ctx.t("隐私"))}</button>${ctx.renderLanguageButton()}</div>
           </header>
           <div class="page-scroll">
             <div class="empty-state">

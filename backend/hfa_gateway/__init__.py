@@ -3,7 +3,7 @@
 
 模块划分：
     config          统一配置
-    llm_client      华佗GPT 客户端（超时 / 重试 / 错误分类）
+    llm_client      OpenAI GPT / DeepSeek 客户端（超时 / 错误分类）
     prompt_builder  Prompt 上下文组装（基础 Prompt + 检索知识库 + JSON Schema）
     json_extract    非结构化文本转 JSON（分层兜底解析）
     kb              本地知识库检索（可替换为向量检索）

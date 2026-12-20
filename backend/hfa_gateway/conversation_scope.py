@@ -118,7 +118,7 @@ def _contextual_request(text,session):
 def _classify_literal(text):
     """Classify the whole current utterance before consulting old intake.
 
-    Huatuo follows short demonstrated decisions more reliably than a binary
+    GPT follows short demonstrated decisions more reliably than a binary
     medical gate followed by a contradictory second classifier. Examples are
     model context; application code does not match their words.
     """
@@ -145,9 +145,9 @@ def _classify_literal(text):
     grammar='root ::= '+' | '.join(__import__('json').dumps(value,ensure_ascii=False) for value in CHOICES)
     with sf._model_lock:
         raw,meta=llm_client.chat(messages,max_tokens=25,temperature=0,max_retries=0,
-            extra_body={'grammar':grammar,'repeat_penalty':1.05},base_url=sf.config.LLM_BASE_URL)
+            extra_body={'grammar':grammar,'repeat_penalty':1.05},base_url=sf.config.MODEL.base_url)
     category=raw.strip()
-    meta.update(decision=category,method='huatuo_whole_utterance_scope_examples')
+    meta.update(decision=category,method='gpt_whole_utterance_scope_examples')
     if category in ('无关话题','含义不明'):
         clinical,review=sf._choice('判断本轮是否提出医疗就医问题或提供患者信息。患者或亲友的实际不适、年龄、症状持续时长、症状否认改善、检查费用、医生预约、就诊等待全部属于医疗。例如29岁、7岁、3天了、现在不疼了均选医疗。一句话同时提供多个症状、年龄时长仍属医疗。是则输出医疗，否则输出其他。问助手身份、已有数据目录、表示舒服、批评回答选其他。',text,['医疗','其他'])
         meta['medical_evidence_check']=review
@@ -156,6 +156,10 @@ def _classify_literal(text):
 
 
 def _classify_current(text,session=None):
+    # A potential short answer is assessed with the previous question
+    # in semantic_flow, not as an isolated new request or hospital lookup.
+    if sf.followup_slot(session, text):
+        return '医疗就医', dict(method='pending_intake_answer')
     category,meta=_classify_literal(text)
     if category=='医疗就医':return category,meta
     # A product-directory guess needs words asking about this assistant or

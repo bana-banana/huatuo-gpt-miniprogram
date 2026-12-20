@@ -66,10 +66,13 @@ def load(catalog):
     return data, list(catalog.departments) + extra
 
 
-def match(catalog, text, top_k=3, age=None):
+def match(catalog, text, top_k=3, age=None, *, generic_departments=()):
     text = simplified(text)
     age = patient_age(text) if age is None else age
     by = {d['科室名称']: d for d in catalog.routing_departments}
+    # Generic names are local hints for this consultation, never inventory.
+    if not by and generic_departments:
+        by = {name: dict(科室名称=name, 本院已确认=False) for name in generic_departments}
     rules = catalog.referral_rules
     if trauma.has_trauma(text):
         if trauma.danger_signals(text):
