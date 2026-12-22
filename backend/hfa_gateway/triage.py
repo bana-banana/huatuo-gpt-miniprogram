@@ -30,7 +30,7 @@ _TRAD_TO_SIMP = str.maketrans({
     "腳": "脚", "腎": "肾", "膽": "胆", "腦": "脑", "腸": "肠", "癥": "症", "狀": "状",
     "數": "数", "幾": "几", "隻": "只", "點": "点", "樣": "样", "問": "问", "題": "题",
     # 时长类常用字（实测漏了这两个，「兩個禮拜」归一失败，摘要补全识别不到）
-    "兩": "两", "禮": "礼", "鐘": "钟", "續": "续", "週": "周",
+    "兩": "两", "禮": "礼", "鐘": "钟", "續": "续", "週": "周", "劇": "剧",
     # 问价/问流程场景常用字（实测「補牙」没转成「补牙」，「问价」改写时会露繁体）
     "補": "补", "齒": "齿", "療": "疗", "掛": "挂", "預": "预", "約": "约",
     "報": "报", "銷": "销", "種": "种", "諮": "咨", "詢": "询", "矯": "矫",
@@ -269,7 +269,7 @@ def _core_len(text):
 # 一刀切按「含数字即拒」会把好答案毙掉（第一版就是这么错杀了 8 条）。
 # ★ 单位表里**不能收「分」**：它会把「15 分钟」判成金额——同一个错字面第 2 次踩到时
 #   线上表现是「rejected:money」，排查全靠这个原因码。
-_MONEY_RE = re.compile(r"[元块%％$￥]|[0-9０-９]\s*(元|角|万|千|块钱)")
+_MONEY_RE = re.compile(r"[元%％$￥]|块钱|[0-9０-９一二两三四五六七八九十百千万几]\s*块|[0-9０-９]\s*(角|万|千)")
 
 
 def _opening_ok(text, max_chars):
@@ -292,6 +292,12 @@ def _opening_ok(text, max_chars):
     if "【" in t or "】" in t:
         return None, "rejected:header"      # 模型自己造了个清单标题，不是答复
     return t, "on"
+
+
+def safe_opening(text):
+    """Screen an acknowledgement without changing its spelling or spacing."""
+    line, _ = _opening_ok(text, config.GUARD_OPENING_MAX_CHARS)
+    return bool(line and not re.search(r'[\r\n]|<think|系统提示|^\s*#|```', text, re.I))
 
 
 def _guard_opening(user_text, category, template):

@@ -1,76 +1,58 @@
 # -*- coding: utf-8 -*-
 """HFA 后端统一配置。所有可调参数集中在这里，方便交接时修改。"""
-import json
 import os
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
 
-# One explicitly selected provider for clinical, intent and review calls.
-# Configuration is read on process start; changing it requires a gateway restart.
-MODEL_CONFIG_PATH = os.environ.get('HFA_MODEL_CONFIG', '').strip()
-_model_settings = {}
-if MODEL_CONFIG_PATH:
-    with open(MODEL_CONFIG_PATH, encoding='utf-8-sig') as _stream:
-        _model_settings = json.load(_stream)
-    if not isinstance(_model_settings, dict):
-        raise ValueError('模型配置必须是 JSON 对象。')
-LLM_PROVIDER = os.environ.get('HFA_MODEL_PROVIDER', _model_settings.get('provider', 'huatuo')).strip().lower()
-if LLM_PROVIDER not in ('huatuo', 'openai'):
-    raise ValueError('provider 只能为 huatuo 或 openai；不会自动回退模型。')
-_provider_settings = _model_settings.get(LLM_PROVIDER, {})
-if not isinstance(_provider_settings, dict):
-    raise ValueError('选中模型的配置必须是 JSON 对象。')
+# One provider per process. Keep endpoint, model and credential together;
+# no provider URL or secret is accepted through an HTTP request.
+GPT_DEFAULT = "gpt-6.1-terra"
+DS_FLASH = "deepseek-flash"
+DS_PRO = "deepseek-v4-pro"
 
 
-def _base_url(value, cloud=False):
-    base = str(value).strip().rstrip('/')
-    parts = urlsplit(base)
-    if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username
-            or parts.password or parts.query or parts.fragment):
-        raise ValueError('模型 base_url 必须是不含账号、查询参数或片段的 HTTP(S) 地址。')
-    if cloud and parts.scheme != 'https' and parts.hostname not in ('localhost', '127.0.0.1', '::1'):
-        raise ValueError('云端模型必须使用 HTTPS，避免明文发送 API 密钥。')
-    if cloud and not parts.path.rstrip('/').endswith('/v1'):
-        raise ValueError('OpenAI base_url 必须以 /v1 结尾，例如 https://api.openai.com/v1。')
-    return base
+@dataclass(frozen=True)
+class Model:
+    provider: str
+    id: str
+    key: str = field(default="", repr=False)
+
+    def __post_init__(self):
+        if self.provider == "openai":
+            if not re.fullmatch(r"gpt-[a-z0-9.-]{1,60}", self.id):
+                raise ValueError("请输入 OpenAI GPT 模型名称。")
+        elif self.provider != "deepseek" or self.id not in (DS_FLASH, DS_PRO):
+            raise ValueError("不支持此服务或模型。")
+
+    @property
+    def base_url(self):
+        return "https://api.deepseek.com" if self.provider == "deepseek" else "https://api.openai.com/v1"
+
+    @property
+    def label(self):
+        return "DeepSeek" if self.provider == "deepseek" else "OpenAI"
+
+
+def environment_model():
+    provider = os.getenv("HFA_PROVIDER", "openai").strip().lower()
+    if provider not in ("openai", "deepseek"):
+        raise ValueError("HFA_PROVIDER 必须为 openai 或 deepseek。")
+    default = DS_FLASH if provider == "deepseek" else GPT_DEFAULT
+    return Model(provider, os.getenv(f"HFA_{provider.upper()}_MODEL", default).strip(),
+                 os.getenv(f"{provider.upper()}_API_KEY", "").strip())
+
+
+MODEL = environment_model()
+LLM_CHAT_PATH = "/chat/completions"
+LLM_TIMEOUT_SEC = 35
+LLM_HEALTH_TIMEOUT_SEC = 8
 
 COMPREHEND_ENABLED = os.environ.get("HFA_COMPREHEND", "1") != "0"
 COMPREHEND_TIMEOUT_SEC = float(os.environ.get("HFA_COMPREHEND_TIMEOUT_SEC", "12.0"))
 COMPREHEND_MAX_TOKENS = int(os.environ.get("HFA_COMPREHEND_MAX_TOKENS", "200"))
 
-# ---------- 本地华佗 / 云端 GPT：不跨 provider 自动回退 ----------
-LLM_MODEL_FAMILY = LLM_PROVIDER
-OPENAI_API_KEY_ENV = str(_provider_settings.get('api_key_env', 'OPENAI_API_KEY')).strip()
-OPENAI_API_KEY = os.environ.get(OPENAI_API_KEY_ENV, '').strip() if LLM_PROVIDER == 'openai' else ''
-OPENAI_REASONING_EFFORT = str(_provider_settings.get('reasoning_effort', '')).strip()
-OPENAI_MAX_COMPLETION_TOKENS = int(_provider_settings.get('max_completion_tokens', 2048))
-if OPENAI_MAX_COMPLETION_TOKENS <= 0:
-    raise ValueError('max_completion_tokens 必须大于 0。')
-if LLM_PROVIDER == 'huatuo':
-    LLM_BASE_URL = _base_url(os.environ.get('HFA_LLM_BASE', _provider_settings.get('base_url', 'http://127.0.0.1:8080')))
-    LLM_MODEL_ID = 'HuatuoGPT2-7B-Q4_K'
-    LLM_CHAT_PATH = '/v1/chat/completions'
-    LLM_HEALTH_PATH = '/health'
-else:
-    # Do not reuse HFA_LLM_BASE: an old local setting must not redirect cloud credentials.
-    LLM_BASE_URL = _base_url(os.environ.get('HFA_OPENAI_BASE', _provider_settings.get('base_url', 'https://api.openai.com/v1')), cloud=True)
-    LLM_MODEL_ID = str(os.environ.get('HFA_OPENAI_MODEL', _provider_settings.get('model', ''))).strip()
-    LLM_CHAT_PATH = '/chat/completions'
-    LLM_HEALTH_PATH = '/models'
-
-# 采样参数：与 API对接说明.md 第 1 节保持一致
-LLM_TEMPERATURE = 0.3
-LLM_TOP_K = 5
-LLM_TOP_P = 0.85
-LLM_REPEAT_PENALTY = 1.1
-
-# 超时与重试（API对接说明.md 第 6 节：单请求建议超时 >= 300 秒）
-LLM_TIMEOUT_SEC = int(os.environ.get("HFA_LLM_TIMEOUT", "600"))
-LLM_MAX_RETRIES = 1              # 失败后重试 1 次
-LLM_RETRY_BACKOFF_SEC = 2.0      # 重试前等待
-LLM_HEALTH_TIMEOUT_SEC = 5
-
-# 模型上下文 4096 tokens（启动参数 -c 4096）
+# 应用级上下文预算，与模型最大上下文无关。
 LLM_CONTEXT_TOKENS = 4096
 # 为输出预留的 token 数；剩余空间才允许用于注入知识库
 LLM_RESERVED_OUTPUT_TOKENS = 500
@@ -84,10 +66,7 @@ KB_MAX_TOKENS = 900
 # 想试另一种口径：设环境变量 HFA_KB_SYMPTOM=0。
 KB_INCLUDE_SYMPTOM = os.environ.get("HFA_KB_SYMPTOM", "1") == "1"
 
-# ---------- JSON 格式约束：助手前缀 ----------
-# 出小结时，在用户话后面垫一条「助手已经写了个 {」的消息，模型就会顺着写 JSON。
-# 这是三试三败之后唯一有效的办法（response_format 必 400、GBNF 吐空白、
-# 提示词压制不稳），实测结构化 0/10 → 10/10 且耗时更短。设成 "" 即关闭。
+# 兼容旧调用方：以左花括号标记 JSON 任务；客户端将其转换为 JSON 输出约束。
 LLM_JSON_PREFILL = "{"
 # 解析失败重试时用的前缀（更硬一格：连第一个键名都替它写好）
 LLM_JSON_PREFILL_RETRY = '{\n  "病情摘要": "'
@@ -95,27 +74,27 @@ LLM_JSON_PREFILL_PRICE = "{"
 LLM_JSON_PREFILL_PRICE_RETRY = '{\n  "项目清单": ['
 
 # ---------- 项目根目录 ----------
-PROJECT_ROOT = os.environ.get("HFA_MODEL_DIR") or str(Path(__file__).resolve().parents[1])
-MODEL_ENABLED = os.environ.get("HFA_ENABLE_MODEL", "0") == "1"
+PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
 PROMPT_TRIAGE = os.path.join(PROJECT_ROOT, "prompts", "病情初诊_Prompt.txt")
 PROMPT_PRICE = os.path.join(PROJECT_ROOT, "prompts", "价格预测_Prompt.txt")
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KB_DIR = os.environ.get("HFA_KNOWLEDGE_DIR") or os.path.join(HERE, "knowledge")
-DEMO_DATA = Path(KB_DIR).resolve() == (Path(HERE) / "knowledge").resolve()
-DATA_LABEL = "虚构联调示例" if DEMO_DATA else "本地导入目录"
+# Never pick up an unrelated local hospital directory from a legacy install.
+KB_DIR = os.path.join(HERE, "knowledge")
+DEMO_DATA = True
+DATA_LABEL = "虚构联调示例"
 FEE_TABLE_CSV = os.path.join(KB_DIR, "fee_items.csv")
 DEPARTMENT_MD = os.path.join(KB_DIR, "departments.md")
 
 # ---------- 网关 ----------
-SERVER_HOST = os.environ.get("HFA_HOST", "127.0.0.1")
-SERVER_PORT = int(os.environ.get("HFA_PORT", "8090"))
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = int(os.environ.get("HFA_PORT", "8000"))
 
 # ---------- 汇率（深港跨境：把人民币目录价折成港币看）----------
 # 价格目录是内地医院的**人民币目录价**，香港用户关心的是「这一趟大概要带多少港币」。
 # 这个乘数是所有金额共用的一个数，所以只放在后端一处，前端只负责展示。
 # 它**不是结算汇率**：真实结算由医院/支付渠道按当日报价完成，这里只用于行前预算。
-FX_ENABLED = os.environ.get("HFA_FX", "0") == "1"
+FX_ENABLED = False
 FX_URL = os.environ.get("HFA_FX_URL", "https://open.er-api.com/v6/latest/CNY")
 FX_TIMEOUT_SEC = int(os.environ.get("HFA_FX_TIMEOUT", "5"))
 FX_TTL_SEC = int(os.environ.get("HFA_FX_TTL", str(6 * 3600)))   # 缓存 6 小时

@@ -13,6 +13,7 @@
 摘要另按用户原话逐段核对来源，无法使用时由调用方提供原话兜底。
 """
 import re
+import unicodedata
 from . import trauma
 
 URGENCY_EMERGENCY = "立即急诊/拨打 120"
@@ -91,6 +92,25 @@ def normalize_urgency(value):
         return URGENCY_SOON
     if "常规" in s or "普通门诊" in s or "择期" in s or "门诊即可" in s or "无需急诊" in s:
         return URGENCY_ROUTINE
+    return None
+
+
+def triage_level(value, minimum):
+    """Only map unambiguous labels. Free prose cannot set a web card's urgency."""
+    if minimum == URGENCY_EMERGENCY:
+        return minimum
+    # Cloud providers can use full-width digits, punctuation or short labels.
+    # Match the entire value: "无需急诊" and "急诊或常规门诊" are not labels.
+    label = unicodedata.normalize('NFKC', str(value or ''))
+    label = re.sub(r'\s+', '', label).rstrip('。.')
+    if re.fullmatch(
+            r'(?:建议)?(?:立即|马上|立刻)?(?:前往|去)?急诊(?:科|就医)?'
+            r'(?:[/或]拨打120|\(立即就医\))?|(?:立即)?拨打120', label):
+        return URGENCY_EMERGENCY
+    if re.fullmatch(r'(?:建议)?(?:尽快|尽早|及时)就医(?:\(1[~至—–-]3天内\))?', label):
+        return max_level(URGENCY_SOON, minimum)
+    if re.fullmatch(r'(?:常规|普通)门诊(?:即可)?|常规', label):
+        return max_level(URGENCY_ROUTINE, minimum)
     return None
 
 

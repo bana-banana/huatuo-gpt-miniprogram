@@ -20,7 +20,7 @@ from . import config
 
 # ---------------- token 估算 ----------------
 def estimate_tokens(text):
-    """粗估 token 数。Baichuan / HuatuoGPT2 词表下中文约 1 字 1 token，
+    """粗估 token 数。为控制输入量，按中文约 1 字 1 token，
     ASCII 约 4 字符 1 token。偏保守（宁可高估），用于控制注入量。"""
     if not text:
         return 0
@@ -53,7 +53,7 @@ def load_base_prompt(path):
     if path in _cache:
         return _cache[path]
     if not os.path.exists(path):
-        raise FileNotFoundError("基础 Prompt 不存在：%s（请确认 华佗GPT 目录结构未被移动）" % path)
+        raise FileNotFoundError("基础 Prompt 不存在：%s（请确认 项目目录结构未被移动）" % path)
     with open(path, encoding="utf-8") as f:
         text = f.read()
     _cache[path] = text
