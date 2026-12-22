@@ -74,8 +74,19 @@ def _finding_key(value):
     return re.sub(r'(?:了|的症状|症状)$', '', value)
 
 
+# Unit spelling alone never establishes that a time is the patient's illness
+# duration. The caller still has to confirm its meaning and literal source.
+SHORT_DURATION = re.compile(
+    r'(?<![a-z0-9_.+-])(?P<number>\d{1,4}(?:\.\d{1,2})?)\s*'
+    r'(?P<unit>hours?|hrs?|h|minutes?|mins?)(?![a-z0-9_/])', re.I)
+SHORT_DURATION_ANSWER = re.compile(
+    r'(?:大约|大概|约|已经|持续)?\s*' + SHORT_DURATION.pattern + r'(?:了|左右)?[。.]?', re.I)
+
+
 def has_duration_evidence(evidence):
     """A number alone can be a temperature; require a time unit or start."""
+    if SHORT_DURATION.search(evidence):
+        return True
     return bool(re.search(r'\d+(?:\.\d+)?\s*(?:个)?\s*(?:分钟|小时|钟头|天|日|周|星期|礼拜|月|年)|[几数半一二两三四五六七八九十百]+(?:个)?(?:分钟|小时|钟头|天|日|周|星期|礼拜|月|年)|昨|今|前天|上周|上月|上个|从|自从', evidence))
 
 
@@ -175,6 +186,7 @@ class ClinicalLedger:
                 self.rejected.append(dict(turn=self.turn, reason='normal_status_not_a_symptom', evidence=evidence))
                 continue
             if target_kind == 'symptom' and (re.fullmatch(r'(?:我|患者|孩子|小孩|今年|现在|已经|有|了|持续|大概|约|是|\s)*(?:\d+(?:\.\d+)?|[零一二两三四五六七八九十百半]+)(?:个)?(?:岁|歲|个月大|月龄|月齡|天大|日龄|分钟|小时|钟头|天|日|周|星期|礼拜|月|年)(?:了|左右|大|多)?', value)
+                                                or SHORT_DURATION_ANSWER.fullmatch(value)
                                                 or re.fullmatch(r'没有|没|无|冇|否|是|嗯|好|好的|知道了|谢谢', value)):
                 self.rejected.append(dict(turn=self.turn, reason='not_a_chief_complaint', evidence=evidence))
                 continue
@@ -201,6 +213,11 @@ class ClinicalLedger:
             if target_kind == 'duration' and not has_duration_evidence(evidence):
                 self.rejected.append(dict(turn=self.turn, reason='duration_not_specific', evidence=evidence))
                 continue
+            if target_kind == 'duration' and SHORT_DURATION_ANSWER.fullmatch(evidence):
+                # Keep the original evidence for audit; expand only the unit.
+                value = SHORT_DURATION.sub(
+                    lambda m: m['number'] + ('小时' if m['unit'].lower().startswith('h') else '分钟'),
+                    evidence)
             temporal_links = item.get('supersedes_negative_ids') or []
             if not isinstance(temporal_links, list) or not all(isinstance(x, str) for x in temporal_links):
                 temporal_links = []

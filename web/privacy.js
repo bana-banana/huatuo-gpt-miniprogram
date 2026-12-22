@@ -1,6 +1,6 @@
 // The browser keeps the grant only in the services closure, never in a URL or storage.
 window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetConversation, showToast, refresh }) {
-  const version = "2026-12-20.2";
+  const version = "2026-12-22.2";
   const dialog = document.createElement("dialog");
   dialog.className = "privacy-dialog";
   dialog.setAttribute("aria-labelledby", "privacyTitle");
@@ -36,6 +36,26 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
     dialog.oncancel = event => { event.preventDefault(); cancel(); };
     dialog.querySelector(".privacy-x").onclick = cancel;
     dialog.querySelector("[data-cancel]")?.addEventListener("click", cancel);
+    const chapters = [...dialog.querySelectorAll(".policy-chapter")];
+    const expand = dialog.querySelector("[data-policy-expand]");
+    const allOpen = () => chapters.every(chapter => chapter.open);
+    const updateLabel = () => {
+      expand.textContent = t(allOpen() ? "全部收起" : "全部展开");
+    };
+    if (expand) expand.onclick = () => {
+      const open = !allOpen();
+      chapters.forEach(chapter => { chapter.open = open; });
+      updateLabel();
+    };
+    chapters.forEach(chapter => {
+      chapter.addEventListener("toggle", () => {
+        if (!chapter.isConnected) return;
+        updateLabel();
+        if (!chapter.open || allOpen()) return;
+        const body = dialog.querySelector(".privacy-body");
+        body.scrollTop += chapter.getBoundingClientRect().top - body.getBoundingClientRect().top - 10;
+      });
+    });
     dialog.showModal();
   }
 
@@ -48,22 +68,16 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
       return {
         name: "DeepSeek",
         note: "DeepSeek（杭州深度求索人工智能基础技术研究有限公司）",
-        transfer: "我单独同意将必要的问诊信息发给 DeepSeek，可能涉及跨境处理。",
-        retention: "DeepSeek 默认缓存上下文，停止使用后通常数小时至数天清除缓存。",
-        details: "DeepSeek API 默认启用上下文硬盘缓存。缓存清除时间不代表其他数据的保留期限，撤回本页授权不会清除服务商已收到的信息。",
-        url: "https://api-docs.deepseek.com/zh-cn/guides/kv_cache/",
-        more: "查看 DeepSeek 缓存说明"
+        retention: "DeepSeek 默认启用上下文缓存，通常在停止使用后数小时至数日内清除。",
+        details: "该期限仅适用于上下文缓存，不代表其他数据的保存期限。"
       };
     }
     if (state.modelProvider === "openai") {
       return {
         name: "OpenAI",
-        note: "OpenAI（可能在境外处理）",
-        transfer: "我单独同意将必要的问诊信息发给 OpenAI，可能涉及境外处理。",
-        retention: "OpenAI 安全日志通常最多保留 30 天，法律或安全需要时可能更久。",
-        details: "应用已关闭响应存储。OpenAI API 默认不用于训练，项目主动共享除外。安全日志可能含输入与回答。",
-        url: "https://developers.openai.com/api/docs/guides/your-data",
-        more: "查看 OpenAI 数据说明"
+        note: "OpenAI",
+        retention: "OpenAI 安全监测日志通常保存不超过 30 日，因法律或安全需要可能延长。",
+        details: "安全监测日志可能包含输入及输出内容。本应用已关闭响应存储。除非项目主动共享，API 数据默认不用于模型训练。"
       };
     }
     return null;
@@ -71,40 +85,69 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
 
   function notice() {
     const target = recipient();
+    const canSend = target && state.backendState === "ready";
     return `<div class="privacy-facts">
-      <section><strong>01　${text("问诊需要哪些信息")}</strong>
-        <p>${text("只需描述症状、持续时间、年龄和相关病史。医疗健康信息属于敏感个人信息。请勿填写姓名、电话、证件号或详细住址。")}</p></section>
-      <section><strong>02　${text("谁会收到")}</strong>
-        <p>${text(target
-          ? "同意后，本机服务只将问诊文字、必要上下文和相关就医资料经加密连接发给 " + target.note + "，用于分诊与复核。"
-          : "尚未确认模型服务，暂时无法提交问诊。")}</p></section>
-      <section><strong>03　${text("保留多久")}</strong>
-        <p>${text("新对话会保留本页已生成的记录，不会把它们带入新问诊。15 分钟未提交、刷新浏览器或关闭网页会清除本页记录。" + (target?.retention || ""))}</p></section>
+      <section><strong>${text("信息处理范围")}</strong>
+        <p>${text("症状、持续时间、年龄及相关病史可能涉及敏感个人信息。本版本仅供虚构病例试用，请勿提交真实身份信息或病历。")}</p></section>
+      <section><strong>${text("接收方及用途")}</strong>
+        <p>${text(canSend ? "经您单独同意，本应用将必要的问诊内容及上下文加密传输至 " + target.note + "，用于分诊及复核。"
+          : "当前未启用在线问诊，预览示例不涉及向模型服务提供方传输信息。")}</p></section>
+      <section><strong>${text("信息保存期限")}</strong>
+        <p>${text("连续 15 分钟未提交问诊请求，或刷新、关闭页面时，本页记录将自动清除。新建对话保留已有记录。" + (canSend ? target.retention : ""))}</p></section>
     </div>`;
   }
 
-  function details() {
-    const target = recipient();
-    return `<details class="privacy-more">
-      <summary>${text("收集与共享清单、保留期限和你的权利")}</summary>
-      <p>${text("本机：只把语言、币种偏好写入浏览器。估价栏的项目名称仅供本机查价，医保选项和行程不发给模型服务。定位由你单次选择，网页只在本地估算路线。不开启相机、麦克风或附件。")}</p>
-      <p>${text("一次问诊可能分多次请求完成，仅使用本次启动选择的服务。" + (target?.details || ""))}</p>
-      <p>${text("敏感信息在云端或跨境处理可能带来泄露或被识别的风险。自动拦截只覆盖部分常见号码和标识，无法保证匿名。请仅用虚构信息试用。")}</p>
-      <p>${text("你可以不授权，继续浏览页面。可在对话中更正信息，或在隐私中心撤回并清空。撤回只影响后续处理，无法收回已发出的内容，也不会删除你自行复制的内容。")}</p>
-      <p>${text("涉及未成年人时请由监护人操作。紧急情况请在当地立即求助：香港 999，内地 120。")}</p>
-      ${target ? '<a href="' + target.url + '" target="_blank" rel="noreferrer noopener">' + text(target.more) + ' ↗</a>' : ""}
-    </details>`;
+  function policySections() {
+    const preview = state.backendState === "degraded";
+    const target = preview ? null : recipient();
+    const recipientNotice = preview
+      ? "本机预览使用预设的虚构病例，无需提供个人信息。预览期间，本应用不调用模型服务，也不读取问诊草稿作为示例内容。"
+      : "当前尚未确定模型服务提供方，在线问诊暂不可用。首次提交前，本应用将告知接收方、处理目的及传输范围。";
+    const chapters = [
+      ["适用范围与敏感个人信息",
+        "本政策适用于深港医助本机试用版（以下简称“本应用”）。本应用仅供虚构病例演示，提供初步分诊及就医信息查询服务，不提供医疗诊断、挂号或结算服务。",
+        "医疗健康信息属于敏感个人信息，泄露或不当使用可能损害个人权益。本应用可识别并拦截部分身份信息，但无法保证信息匿名化。请勿提交真实病历、姓名、联系方式、证件号码、详细住址或他人个人信息。未成年人应在监护人阅读本政策并同意后，由监护人陪同使用。"],
+      ["信息处理目的、方式及范围",
+        "未提交的问诊草稿仅暂存于当前页面。经您授权后，本应用处理您提交的症状、持续时间、年龄、相关病史、用药及过敏情况等必要信息，用于补充问诊资料、评估就医紧急程度、提供科室建议及复核结果。一次问诊可能涉及多次模型调用。",
+        "就诊类型、医保及优惠选项、准备清单、医院及路线选择仅用于本机费用测算、路线估算和进度展示，不自动提供给模型服务提供方或医疗机构。您在问诊对话中另行提交的相关内容将按问诊信息处理。"],
+      ["信息接收方与跨境处理",
+        target ? "本次问诊的模型服务提供方为 " + target.note + "。经您分别同意处理敏感个人信息及向该接收方提供信息后，本应用通过加密连接传输必要的问诊内容、对话上下文及相关就医资料，用于初步分诊和复核。信息可能涉及跨境传输或境外处理，存在泄露或重新识别个人身份的风险。" : recipientNotice,
+        "每次问诊仅使用启动时选定的模型服务。该服务不可用时，本应用不会将问诊信息转交其他模型服务提供方。",
+        target ? target.retention + target.details + "撤回本应用授权不直接删除接收方已取得的信息。" : ""],
+      ["设备权限与剪贴板使用",
+        "本应用默认采用香港西九龙作为示例起点。仅在您选择“使用我的位置”、确认定位用途并授予浏览器相应权限后，本应用才请求单次定位。经纬度保留两位小数，仅在本机用于路线估算，不向模型服务提供方或医院传输。浏览器或操作系统的定位服务可能需要联网。您可通过浏览器设置撤销权限，拒绝定位不影响示例路线的使用。",
+        "本应用不申请相机、麦克风或相册权限。仅在您选择“复制准备清单”时，本应用才将清单写入剪贴板，不读取剪贴板中的其他内容。清除页面记录不影响您另行复制或保存的资料。"],
+      ["信息保存期限与安全措施",
+        "问诊记录、费用预估及出行进度暂存于当前页面内存。自上次提交问诊请求起满 15 分钟未再次提交，或页面刷新、关闭时，本应用清除本页记录。查阅记录、编辑草稿或勾选清单不延长已有记录的保存期限。新建对话将终止当次授权，已生成的记录在上述期限内保留，不作为新对话的上下文。",
+        "本机服务仅接受本机访问，校验请求来源和临时授权，不记录访问日志。浏览器异常退出或网络中断时，临时授权自上次有效请求起满 15 分钟失效。浏览器仅持久保存语言及币种偏好。经验证的模型密钥可存储于当前用户的 Windows 凭据管理器，不传递至网页。您可通过启动菜单选项 4 更换或删除密钥。"],
+      ["个人信息权利与授权管理",
+        "您可在提交前修改内容，或在对话中补充、更正信息。选择“取消”不影响浏览页面，但无法使用需要授权的功能。您可在“问诊记录”中查阅或逐条删除记录。删除当前对话关联的记录将同时终止当次授权。",
+        "您可在“隐私保护中心”选择“撤回授权并清空”或“清空本页内容”，经确认后清除本页记录及草稿。撤回授权后，本应用停止基于该授权的后续提交，并丢弃尚未返回的结果。已传输的信息无法通过此操作收回。旧版问诊缓存可在原浏览器的相应站点单独清除。",
+        "本应用将核对授权所对应的政策版本和信息接收方。如有变更，须重新确认并授权。如需行使相关权利或对信息处理提出异议，请联系本机试用版提供方的项目负责人。请勿在公开反馈渠道披露健康信息或密钥。"]
+    ];
+    return `<div class="privacy-policy">
+      <div class="policy-lead">
+        <div><h3>${text("深港医助隐私政策")}</h3><span>${text("本机试用版 · 2026 年 12 月 22 日生效")}</span></div>
+        <button type="button" data-policy-expand>${text("全部展开")}</button>
+      </div>
+      ${chapters.map(([title, ...paragraphs], idx) => `
+        <details class="policy-chapter">
+          <summary><span>0${idx+1}</span>${text(title)}</summary>
+          ${paragraphs.filter(Boolean).map(line => "<p>" + text(line) + "</p>").join("")}
+        </details>`).join("")}
+    </div>`;
   }
 
   function center() {
     const active = services.authorized();
+    const status = state.backendState === "degraded" ? "仅预览 · 未连接模型" :
+      (active ? "本次已授权" : "尚未授权") + " · " + (state.modelId || "未连接");
     frame("隐私保护中心",
-      '<div class="privacy-status">' + text((active ? "本次已授权" : "尚未授权") + " · " + (state.modelId || "未连接")) +
-      '</div>' + notice() + details() +
-      '<div class="privacy-ledger">' + text("当前页面") + ' · ' +
-      text("当前对话已提交消息") + ' ' + state.messages.filter(x => x.role === "user").length +
-      '　' + text("临时记录") + ' ' + state.records.length + '</div>' +
-      (hasLegacy() ? '<div class="privacy-old">' + text("此站点仍有旧版缓存。新版不读取其中的病情。") +
+      '<div class="privacy-overview"><strong>' + text(status) + '</strong>' +
+      '<span>' + text("本次已提交") + ' ' + state.messages.filter(x => x.role === "user").length +
+      '　' + text("本页记录") + ' ' + state.records.length + '</span></div>' +
+      notice() + policySections() +
+      (hasLegacy() ? '<div class="privacy-old">' + text("当前站点存在旧版问诊缓存，本版本不读取其内容。") +
         button("清除旧版缓存", "legacy", "danger") + '</div>' : ""),
       button("返回", "cancel") + button(active ? "撤回授权并清空" : "清空本页内容", "erase", "danger"));
     dialog.querySelector("[data-erase]").onclick = () => confirmEnd(false);
@@ -112,10 +155,10 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
   }
 
   function confirmEnd(legacy) {
-    frame(legacy ? "删除旧版缓存？" : "清空当前页面？",
+    frame(legacy ? "旧版缓存删除确认" : "本页信息清除确认",
       '<p class="privacy-explain">' + text(legacy
         ? "仅删除当前站点旧版留存的问诊记录、小结和费用数据，删除后无法恢复。"
-        : "本页对话、草稿、问诊记录和路线将被清空，授权同时结束。已发给模型服务的内容无法撤回。") + '</p>',
+        : "确认后将清除本页对话、草稿、问诊记录及路线信息，并终止当次授权。已向模型服务提供方传输的信息无法通过此操作收回。") + '</p>',
       button("取消", "cancel") + button("确认清除", "confirm", "danger"));
     dialog.querySelector("[data-confirm]").onclick = () => {
       dialog.close();
@@ -148,9 +191,9 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
       ? "已开启新对话，之前的小结可在「问诊记录」查看。"
       : "已开启新对话。");
     const unfinished = state.messages.some(item => item.role === "user") && !state.messages.at(-1)?.result;
-    if (!unfinished && !state.inputValue && !state.processing && !state.pricingRecordId) return start();
-    frame("开启新对话？",
-      '<p class="privacy-explain">' + text("已生成的问诊记录会保留在本页。聊天草稿和未生成小结的内容会丢弃，本轮尚未返回的回复也不会显示。") + '</p>',
+    if (!unfinished && !state.inputValue && !state.processing) return start();
+    frame("新建对话确认",
+      '<p class="privacy-explain">' + text("新建对话将终止当次授权，清除草稿及尚未形成小结的对话内容，并取消显示待返回的结果。已生成的问诊记录在原保存期限内保留。") + '</p>',
       button("取消", "cancel") + button("开启新对话", "start-chat", "primary"));
     dialog.querySelector("[data-start-chat]").onclick = start;
   }
@@ -193,14 +236,15 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
     const provider = state.modelProvider;
     const target = recipient();
     if (!target) return showToast(state.backendMessage || "正在确认模型服务，请稍后重试。");
-    frame("发送前，请确认",
-      notice() + details() +
+    frame("个人信息处理告知与授权",
+      notice() + '<details class="privacy-more"><summary>' + text("《深港医助隐私政策》全文") +
+      '</summary>' + policySections() + '</details>' +
       '<label class="consent-line"><input type="checkbox" id="allowHealth"><span>' +
-      text("我同意本次问诊处理我的敏感健康信息。") + '</span></label>' +
+      text("本人已阅读《深港医助隐私政策》，单独同意深港医助为本次问诊处理医疗健康信息（敏感个人信息）。") + '</span></label>' +
       '<label class="consent-line"><input type="checkbox" id="allowTransfer"><span>' +
-      text(target.transfer) + '</span></label>' +
+      text("本人知悉相关信息可能涉及跨境处理，单独同意深港医助向 " + target.name + " 提供本次问诊所必需的信息。") + '</span></label>' +
       '<p class="consent-error" role="alert"></p>',
-      button("暂不发送", "cancel") + button("确认并发送", "authorize", "primary"));
+      button("取消", "cancel") + button("同意并提交", "authorize", "primary"));
     const send = dialog.querySelector("[data-authorize]");
     const health = dialog.querySelector("#allowHealth");
     const cloud = dialog.querySelector("#allowTransfer");
@@ -234,8 +278,8 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
   }
 
   function location(allow, demo) {
-    frame("仅本次使用位置？",
-      '<p class="privacy-explain">' + text("同意后将请求浏览器定位。网页只在本机用约略位置估算演示路线，不发给模型服务。你也可以用示例位置继续。") + '</p>',
+    frame("位置信息使用授权",
+      '<p class="privacy-explain">' + text("经您同意，本应用将向浏览器请求单次定位，仅在本机使用近似位置估算路线。浏览器定位服务可能需要联网。本应用不向模型服务提供方或医疗机构传输坐标。您也可选择香港西九龙作为示例起点。") + '</p>',
       button("使用示例位置", "demo") + button("允许本次定位", "locate", "primary"));
     dialog.querySelector("[data-demo]").onclick = () => { dialog.close(); demo(); };
     dialog.querySelector("[data-locate]").onclick = () => { dialog.close(); allow(); };
@@ -248,5 +292,5 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
     if (event.target.closest("[data-privacy]")) center();
   });
   return { version, shield, center, authorize, sensitive, location, end, hasLegacy, watchDraft,
-           restart, closeConversation };
+           startPreviewTimer: resetTimer, restart, closeConversation };
 };

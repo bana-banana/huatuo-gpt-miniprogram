@@ -101,15 +101,13 @@
               text: String(message.text || "")
             }))
         : [],
+      urgentGuide: { step: 0, items: {} },
       priceOptions: {
         ...priceDefaults,
         ...sourcePrice,
         currency: currencyTools.normalizeCurrency(sourcePrice.currency),
         policyIds: services.normalizePolicyIds(sourcePrice.policyIds)
       },
-      backendPrice:
-        raw.backendPrice && raw.backendPrice.source === "api" ? raw.backendPrice : null,
-      backendPriceInput: String(raw.backendPriceInput || ""),
       preparation: {
         checklist:
           sourcePreparation.checklist && typeof sourcePreparation.checklist === "object"
@@ -174,7 +172,6 @@
     recordsQuery: "",
     modal: null,
     showConversation: false,
-    pricingRecordId: "",
     language: readStorage("previewLanguage") === "zh-Hant" ? "zh-Hant" : "zh-Hans",
     currency: currencyTools.normalizeCurrency(readStorage("previewCurrency")),
     messages: [],
@@ -182,7 +179,6 @@
     stage: "intro",
     triageInput: {},
     triage: services.getDefaultTriage(),
-    priceEstimate: null,
     visitType: "general",
     inputValue: "",
     modelProvider: "",
@@ -225,7 +221,7 @@
     return t({
       connecting: app.connecting,
       ready: label + " · 已配置",
-      degraded: label + " · 待配置",
+      degraded: "本机预览 · 未连接模型",
       unavailable: label + " · 暂不可用",
       down: "本机服务未连接"
     }[state.backendState] || app.connecting);
@@ -282,6 +278,10 @@
   function createRecordFromConsultation(triage) {
     const current = getActiveRecord();
     if (current) {
+      if (triage.level === "urgent" && current.triage.level !== "urgent") {
+        current.urgentGuide = { step: 0, items: {} };
+        resetRouteWorkspaceForRecord(current.id);
+      }
       current.triage = triage;
       current.messages = compactMessages(state.messages);
       current.title = String(triage.summary[0] || triage.department).slice(0, 18);
@@ -344,6 +344,7 @@
   function recordStatusMeta(record) {
     const recordsUI = uiPage("records");
     const journey = record.journey || createDefaultJourney();
+    if (record.triage.level === "urgent") return { label: t("紧急就医"), className: "is-urgent" };
     if (journey.confirmed && journey.hospitalStepIndex >= 6) {
       return { label: recordsUI.journeyDone, className: "is-done" };
     }
@@ -356,8 +357,7 @@
     const options = record.priceOptions || createDefaultPriceOptions();
     if (
       (options.insuranceId && options.insuranceId !== "self") ||
-      (options.policyIds && options.policyIds.length) ||
-      record.backendPrice
+      (options.policyIds && options.policyIds.length)
     ) {
       return { label: recordsUI.priced, className: "is-priced" };
     }
@@ -412,6 +412,9 @@
   }
 
   function updateBackendStatusDOM() {
+    const preview = workspace.querySelector("[data-preview-case]");
+    const previewMode = state.backendState === "degraded";
+    if (preview && !preview.hidden !== previewMode) return render();
     renderNavigation();
     workspace.querySelectorAll("[data-backend-status]").forEach((node) => {
       node.textContent = backendText();
@@ -431,6 +434,8 @@
 
   function render(options = {}) {
     const previous = captureScroll();
+    if (options.resetScroll) toastNode?.classList.remove("is-visible");
+    document.documentElement.lang = state.language;
     workspace.innerHTML = renderScreen();
     if (state.modal) {
       workspace.insertAdjacentHTML("beforeend", webViews.renderModal(viewContext()));
@@ -462,8 +467,8 @@
       const input = workspace.querySelector(options.focusSelector || "#messageInput");
       if (input) {
         input.focus();
-        const length = input.value.length;
         if (typeof input.setSelectionRange === "function") {
+          const length = input.value.length;
           input.setSelectionRange(length, length);
         }
       }
@@ -555,10 +560,11 @@
 
   function renderChat() {
     const chat = uiPage("chat");
+    const preview = state.backendState === "degraded";
     const disabled = state.typing || state.processing ? "disabled" : "";
     const typingVisible = state.typing || state.processing;
     const waitText = state.processing ? t(state.waitText) : "";
-    const inputDisabled = state.processing ? "disabled" : "";
+    const inputDisabled = state.processing || preview ? "disabled" : "";
     return `
       <section class="screen is-active" id="screen-chat" aria-labelledby="chat-title">
         <header class="topbar">
@@ -585,10 +591,13 @@
             <h2>${escapeHTML(chat.introLine1)}<br />${escapeHTML(chat.introLine2)}</h2>
             <div class="intro-orbit" aria-hidden="true"><span class="orbit-ring"></span><span class="orbit-pill">AI</span></div>
             <p class="intro-copy">${escapeHTML(chat.introCopy)}</p>
+            <button type="button" class="preview-case" data-preview-case ${preview ? "" : "hidden"}>
+              ${escapeHTML(t("体验虚构病例 · 无需密钥"))} →
+            </button>
           </section>
 
           <div class="chat-messages" id="chatMessages" aria-live="polite">
-            ${state.messages.map(renderMessage).join("")}
+            ${preview ? renderMessage({ role: "assistant", text: "预览模式使用虚构病例，不会提交问诊。点击上方按钮，体验从科室建议到出行准备的完整流程。" }) : state.messages.map(renderMessage).join("")}
           </div>
           <div class="typing ${typingVisible ? "is-visible" : ""}" id="typingIndicator" aria-label="${escapeHTML(chat.typing)}">
             <span></span><span></span><span></span>
@@ -601,11 +610,12 @@
             <button type="button" data-privacy>${privacy.shield}${escapeHTML(t("隐私保护"))}</button>
             <span>${escapeHTML(t(services.authorized() ? "本次已授权 · 15 分钟未提交即清除" :
               state.records.length ? "记录暂存本页 · 15 分钟未提交即清除" :
-              privacy.hasLegacy() ? "旧版缓存可在此清除" : "临时问诊 · 首次发送前需授权"))}</span>
+              privacy.hasLegacy() ? "旧版缓存可在此清除" :
+              preview ? "本机预览 · 不提交问诊" : "临时问诊 · 首次发送前需授权"))}</span>
           </div>
                 <div class="quick-starts" id="quickStarts">
-                  <button type="button" data-starter="headache" ${disabled}>${escapeHTML(chat.starterHeadache)}</button>
-                  <button type="button" data-starter="chest" ${disabled}>${escapeHTML(chat.starterChest)}</button>
+                  <button type="button" data-starter="headache" ${preview ? "hidden" : disabled}>${escapeHTML(chat.starterHeadache)}</button>
+                  <button type="button" data-starter="chest" ${preview ? "hidden" : disabled}>${escapeHTML(chat.starterChest)}</button>
                   <button type="button" data-go="records">${escapeHTML(uiPage("nav").records)}</button>
                 </div>
                 <form class="composer" id="composer">
@@ -615,7 +625,7 @@
                     maxlength="500" spellcheck="false" autocorrect="off"
                     autocomplete="off"
                     value="${escapeHTML(state.inputValue)}"
-                    placeholder="${escapeHTML(chat.inputPlaceholder)}"
+                    placeholder="${escapeHTML(preview ? t("启动时选择模型后可问诊") : chat.inputPlaceholder)}"
                     aria-label="${escapeHTML(chat.inputLabel)}"
                     ${inputDisabled}
                   />
@@ -640,7 +650,6 @@
   }
 
   function goTo(name, options = {}) {
-    resetRouteWorkspaceForRecord("");
     state.modal = null;
     if (name === "record" || recordTabs.includes(name)) {
       const tab = recordTabs.includes(name) ? name : options.tab || "diagnosis";
@@ -650,27 +659,37 @@
         goTo("records");
         return;
       }
-      const recordChanged = state.recordId !== record.id;
       state.screen = "record";
       state.recordId = record.id;
       state.recordTab = recordTabs.includes(tab) ? tab : "diagnosis";
       state.showConversation = false;
-      if (recordChanged || state.routeWorkspace.recordId !== record.id) {
-        resetRouteWorkspaceForRecord(record.id);
-      }
       window.history.pushState(
         { screen: "record", recordId: record.id, tab: state.recordTab },
         "",
         `#/record/${encodeURIComponent(record.id)}/${state.recordTab}`
       );
-      render({ resetScroll: true, enter: true });
+      showRecordTab();
       return;
     }
     if (name !== "chat" && name !== "records") return;
+    resetRouteWorkspaceForRecord("");
     if (state.screen !== name) {
       state.screen = name;
       state.recordId = "";
       window.history.pushState({ screen: name, recordId: "", tab: "diagnosis" }, "", `#/${name}`);
+    }
+    render({ resetScroll: true, enter: true });
+  }
+
+  function showRecordTab() {
+    const record = getRecord();
+    if (state.routeWorkspace.recordId !== record.id) resetRouteWorkspaceForRecord(record.id);
+    const plan = state.routeWorkspace;
+    // Keep the route across tabs of the same visit. Never request location on entry.
+    if (state.recordTab === "journey" && !record.journey.confirmed &&
+        record.triage.level !== "urgent" && !plan.origin && plan.locationState === "idle") {
+      useDemoLocation("example", true);
+      return;
     }
     render({ resetScroll: true, enter: true });
   }
@@ -681,22 +700,21 @@
       next.recordId === "__active__"
         ? state.activeRecordId || state.records[0]?.id || ""
         : next.recordId;
+    state.modal = null;
     if (next.screen === "record" && !getRecord(nextRecordId)) {
+      resetRouteWorkspaceForRecord("");
       state.screen = "records";
       state.recordId = "";
       replaceLocation("records");
       render({ resetScroll: true, enter: true });
       return;
     }
-    resetRouteWorkspaceForRecord("");
-    state.modal = null;
     state.screen = next.screen;
     state.recordId = nextRecordId;
     state.recordTab = next.recordTab;
     state.showConversation = false;
-    if (next.screen === "record" && state.routeWorkspace.recordId !== nextRecordId) {
-      resetRouteWorkspaceForRecord(nextRecordId);
-    }
+    if (next.screen === "record") return showRecordTab();
+    resetRouteWorkspaceForRecord("");
     render({ resetScroll: true, enter: true });
   }
 
@@ -790,7 +808,7 @@
   }
 
   function sendText(text) {
-    if (state.processing || state.pricingRecordId || privacy.sensitive(text)) return;
+    if (state.processing || privacy.sensitive(text)) return;
     privacy.authorize(() => {
       state.inputValue = "";
       const token = state.conversationToken;
@@ -815,44 +833,27 @@
     });
   }
 
-  function estimateBackendProject(recordId, text) {
-    const record = getRecord(recordId);
-    const projectText = String(text || "").trim();
-    if (!record || !projectText || state.pricingRecordId) return;
-    if (state.processing || privacy.sensitive(projectText)) return;
-    privacy.authorize(() => queryLocalPrice(record, projectText));
-  }
-
-  function queryLocalPrice(record, projectText) {
-    const token = state.conversationToken;
-    state.pricingRecordId = record.id;
-    record.priceDraft = projectText;
-    render();
-    services
-      .requestPrice({ text: projectText })
-      .then((data) => {
-        if (state.conversationToken !== token) return;
-        state.pricingRecordId = "";
-        if (!getRecord(record.id)) return render();
-        if (data.phase !== "plan" || !data.view) {
-          render();
-          if (state.recordId === record.id) showToast(data.reply || "还需要补充就诊项目。", 2600);
-          return;
-        }
-        updateRecord(record.id, (target) => {
-          target.backendPrice = data.view;
-          target.backendPriceInput = projectText;
-        });
-        render();
-        if (state.recordId === record.id) showToast("示例清单已添加到本页临时记录", 2200);
-      })
-      .catch((error) => {
-        if (state.conversationToken !== token) return;
-        if (error.code === "CONSENT_EXPIRED") return privacy.closeConversation(error.message);
-        state.pricingRecordId = "";
-        render();
-        if (state.recordId === record.id) showToast((error && error.message) || "费用清单生成失败", 2800);
+  // Preview is a fixed, offline example. It never uses chat input or a provider.
+  function openPreviewCase() {
+    if (state.backendState !== "degraded" || services.authorized()) return;
+    let record = state.records.find(item => item.triage.source === "example");
+    if (!record) {
+      const triage = {
+        source: "example", level: "routine", title: "虚构病例 · 牙痛两天", department: "口腔科",
+        visitWindow: "常规门诊", description: "仅供演示出行准备，内容为预设示例，未调用模型。",
+        summary: ["28 岁，牙痛两天，计划从香港前往深圳就诊。"],
+        actions: ["向医院核实科室和预约要求。", "准备过往检查报告和用药记录。"], riskFlags: []
+      };
+      record = normalizeRecord({
+        id: crypto.randomUUID(), title: "虚构病例 · 牙痛两天", triage,
+        messages: [{ role: "user", text: "示例：28 岁，牙痛两天。" },
+                   { role: "assistant", text: "预设示例：查看口腔科就医准备。" }],
+        priceOptions: createDefaultPriceOptions(state.currency)
       });
+      state.records.unshift(record);
+      privacy.startPreviewTimer();
+    }
+    goTo("record", {recordId: record.id});
   }
 
   function resetConversation({ leaving = false, screen = "chat" } = {}) {
@@ -863,7 +864,6 @@
     state.conversationToken += 1;
     state.screen = screen;
     state.visitType = "general";
-    state.priceEstimate = null;
     state.recordsQuery = "";
     state.triageInput = {};
     state.triage = services.getDefaultTriage();
@@ -871,7 +871,6 @@
     state.recordTab = "diagnosis";
     state.modal = null;
     state.showConversation = false;
-    state.pricingRecordId = "";
     setActiveRecord("");
     state.inputValue = "";
     state.processing = false;
@@ -911,15 +910,8 @@
     const ui = uiPage("crossborder");
     const record = getRecord(state.recordId);
     if (!record) return;
-    const checked = (record.preparation && record.preparation.checklist) || {};
-    const items = [
-      ["documents", ui.idItem],
-      ["appointment", ui.appointmentItem],
-      ["records", ui.recordsItem],
-      ["payment", ui.paymentItem],
-      ["return", ui.returnItem]
-    ].map(([id, label]) => ({ label, done: Boolean(checked[id]) }));
-    const lines = items.map((item) => `${item.done ? "✓" : "○"} ${item.label}`);
+    const lines = webViews.journeyChecklistItems(ui).map(([id, label]) =>
+      `${record.preparation.checklist[id] ? "✓" : "○"} ${label}`);
     lines.push("", ui.disclaimer);
     const text = lines.join("\n");
     try {
@@ -945,22 +937,25 @@
 
   function locateUser() {
     const record = getRecord(state.recordId);
-    if (!record) return;
+    if (!record || record.journey.confirmed || record.triage.level === "urgent") return;
     if (state.routeWorkspace.recordId !== record.id) resetRouteWorkspaceForRecord(record.id);
     const workspaceState = state.routeWorkspace;
     if (workspaceState.locationState === "loading") return;
-    const ui = uiPage("journey");
-    if (!navigator.geolocation) {
-      workspaceState.locationState = "denied";
-      render();
-      showToast(ui.locationDenied);
-      return;
-    }
+    const request = ++workspaceState.routeToken;
+    const current = () => state.routeWorkspace === workspaceState && workspaceState.routeToken === request;
+    const fallback = () => {
+      if (current()) useDemoLocation("denied");
+    };
     workspaceState.locationState = "loading";
+    workspaceState.routesById = {};
+    workspaceState.origin = null;
+    workspaceState.routeState = "idle";
     render();
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (state.routeWorkspace !== workspaceState || workspaceState.locationState !== "loading") return;
+    try {
+      if (!navigator.geolocation) return fallback();
+      navigator.geolocation.getCurrentPosition((position) => {
+        if (!current()) return;
+        if (!Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude)) return fallback();
         const origin = {
           latitude: Number(position.coords.latitude.toFixed(2)),
           longitude: Number(position.coords.longitude.toFixed(2))
@@ -968,29 +963,22 @@
         workspaceState.origin = origin;
         workspaceState.locationState = "ready";
         loadRoutes({ origin, mode: record.journey.routeMode });
-      },
-      () => {
-        if (state.routeWorkspace !== workspaceState || workspaceState.locationState !== "loading") return;
-        workspaceState.origin = null;
-        workspaceState.routesById = {};
-        workspaceState.locationState = "denied";
-        workspaceState.routeState = "idle";
-        render();
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
-    );
+      }, fallback, { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 });
+    } catch {
+      fallback();
+    }
   }
 
-  function useDemoLocation() {
+  function useDemoLocation(reason = "example", resetScroll = false) {
     const record = getRecord(state.recordId);
-    if (!record) return;
+    if (!record || record.journey.confirmed || record.triage.level === "urgent") return;
     if (state.routeWorkspace.recordId !== record.id) resetRouteWorkspaceForRecord(record.id);
     state.routeWorkspace.origin = { ...DEMO_ORIGIN };
-    state.routeWorkspace.locationState = "ready";
-    loadRoutes({ origin: state.routeWorkspace.origin, mode: record.journey.routeMode });
+    state.routeWorkspace.locationState = reason;
+    loadRoutes({ origin: state.routeWorkspace.origin, mode: record.journey.routeMode, resetScroll });
   }
 
-  function loadRoutes({ origin, mode } = {}) {
+  function loadRoutes({ origin, mode, resetScroll = false } = {}) {
     const record = getRecord(state.recordId);
     if (!record) return Promise.resolve();
     if (state.routeWorkspace.recordId !== record.id) resetRouteWorkspaceForRecord(record.id);
@@ -1005,17 +993,21 @@
     const token = ++workspaceState.routeToken;
     workspaceState.origin = originPoint;
     workspaceState.routeState = "loading";
-    render();
+    workspaceState.routesById = {};
+    render({ resetScroll });
     return services
       .calculateRoutes({ origin: originPoint, mode: routeMode })
       .then((result) => {
         if (workspaceState !== state.routeWorkspace || token !== workspaceState.routeToken) return;
         const nextRoutes = {};
         result.routes.forEach((route) => {
-          nextRoutes[route.id] = route;
+          if (route.available && Number.isFinite(route.distanceKm) && Number.isFinite(route.durationMin)) {
+            nextRoutes[route.id] = route;
+          }
         });
         workspaceState.routesById = nextRoutes;
-        workspaceState.routeState = result.provider === "demo" ? "demo" : "ready";
+        workspaceState.routeState = Object.keys(nextRoutes).length
+          ? (result.provider === "demo" ? "demo" : "ready") : "unavailable";
         render();
       })
       .catch(() => {
@@ -1039,8 +1031,13 @@
 
   function selectJourneyMode(mode) {
     const record = getRecord(state.recordId);
-    if (!record || !["hsr", "border"].includes(mode)) return;
+    if (!record || !["hsr", "border"].includes(mode) || record.journey.routeMode === mode) return;
+    const selected = webViews.journeyHospitalRows(record, viewContext(), uiPage("journey")).selected;
     updateRecord(record.id, (target) => {
+      if (selected) {
+        target.journey.hospitalId = selected.id;
+        target.journey.hospital = services.getHospital(selected.id);
+      }
       target.journey.routeMode = mode;
     });
     if (state.routeWorkspace.recordId === record.id && state.routeWorkspace.origin) {
@@ -1052,7 +1049,7 @@
 
   function toggleJourneyCheck(id) {
     const record = getRecord(state.recordId);
-    if (!record) return;
+    if (!record || ["started", "arrived"].includes(record.journey.tripStatus)) return;
     updateRecord(record.id, (target) => {
       const checklist = target.preparation.checklist;
       const next = !checklist[id];
@@ -1067,8 +1064,8 @@
   function completeDeparture() {
     const record = getRecord(state.recordId);
     if (!record) return;
-    const doneCount = Object.values(record.preparation.checklist || {}).filter(Boolean).length;
-    if (doneCount < 5) return;
+    if (!record.journey.confirmed || !webViews.journeyChecklistItems(uiPage("journey"))
+        .every(([id]) => record.preparation.checklist[id])) return;
     updateRecord(record.id, (target) => {
       if (target.journey.tripStatus === "not_started") {
         target.journey.tripStatus = "ready";
@@ -1127,24 +1124,18 @@
       target.journey.tripStatus = "not_started";
       target.journey.hospitalStepIndex = 0;
     });
-    render({ resetScroll: true });
+    showRecordTab();
   }
 
   function confirmJourneySetup() {
     const record = getRecord(state.recordId);
     if (!record || state.routeWorkspace.recordId !== record.id) return;
-    const routesById = state.routeWorkspace.routesById || {};
-    const availableIds = Object.keys(routesById).filter(
-      (id) => routesById[id] && routesById[id].available
-    );
-    if (!availableIds.length) return;
-    const selectedId = availableIds.includes(record.journey.hospitalId)
-      ? record.journey.hospitalId
-      : availableIds.sort(
-          (a, b) => routesById[a].durationMin - routesById[b].durationMin
-        )[0];
+    if (record.triage.level === "urgent" || record.journey.confirmed) return;
+    const { selected } = webViews.journeyHospitalRows(record, viewContext(), uiPage("journey"));
+    if (!selected?.available) return;
+    const selectedId = selected.id;
     const hospital = services.getHospital(selectedId);
-    const route = routesById[selectedId];
+    const route = selected.route;
     const transportCost = services.estimateRoute({
       hospital,
       mode: record.journey.routeMode,
@@ -1155,13 +1146,14 @@
       target.journey.hospitalId = selectedId;
       target.journey.hospital = hospital;
       target.journey.route = { ...route };
+      target.journey.exampleOrigin = state.routeWorkspace.locationState !== "ready";
       target.journey.transportCost = transportCost;
       target.journey.confirmed = true;
       target.journey.tripStatus = "not_started";
       target.journey.hospitalStepIndex = 0;
     });
+    resetRouteWorkspaceForRecord(record.id);
     render({ resetScroll: true });
-    showToast("医院与出行方案已确认，跟随式就医助手已开启", 2200);
   }
 
   function toggleLanguage() {
@@ -1173,6 +1165,7 @@
   function onWorkspaceClick(event) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    if (target.closest("[data-preview-case]")) return openPreviewCase();
 
     const navButton = target.closest("[data-nav]");
     if (navButton) {
@@ -1299,13 +1292,6 @@
       return;
     }
 
-    const projectExample = target.closest("[data-project-example]");
-    if (projectExample) {
-      const value = projectExample.dataset.projectExample;
-      estimateBackendProject(state.recordId, value);
-      return;
-    }
-
     const journeyHospital = target.closest("[data-journey-hospital]");
     if (journeyHospital) {
       selectJourneyHospital(journeyHospital.dataset.journeyHospital);
@@ -1327,7 +1313,23 @@
     const actionButton = target.closest("[data-action]");
     if (!actionButton) return;
     const action = actionButton.dataset.action;
-    if (action === "toggle-conversation") {
+    if (action === "urgent-step" || action === "urgent-item") {
+      const record = getRecord();
+      if (record?.triage.level !== "urgent") return;
+      if (action === "urgent-step") {
+        const step = Number(actionButton.dataset.step);
+        if (!Number.isInteger(step) || step < 0 || step > 2) return;
+        record.urgentGuide.step = step;
+        render({ resetScroll: true, focusSelector: "#urgentStageTitle" });
+      } else {
+        const item = actionButton.dataset.item;
+        const done = !record.urgentGuide.items[item];
+        record.urgentGuide.items[item] = done;
+        actionButton.classList.toggle("is-done", done);
+        actionButton.setAttribute("aria-pressed", String(done));
+        actionButton.querySelector(".check-circle").textContent = done ? "✓" : "";
+      }
+    } else if (action === "toggle-conversation") {
       state.showConversation = !state.showConversation;
       render();
     } else if (action === "restart-consultation") {
@@ -1338,8 +1340,6 @@
         recordId: actionButton.dataset.recordId
       };
       render();
-    } else if (action === "estimate-project") {
-      estimateBackendProject(state.recordId, workspace.querySelector("#priceProjectInput")?.value);
     } else if (action === "copy-preparation") {
       copyChecklist();
     } else if (action === "journey-locate") {
@@ -1350,6 +1350,10 @@
       confirmJourneySetup();
     } else if (action === "change-journey-setup") {
       changeJourneySetup();
+    } else if (action === "next-preparation") {
+      const missing = workspace.querySelector('.journey-checklist .check-row[aria-pressed="false"]');
+      missing?.focus({ preventScroll: true });
+      missing?.scrollIntoView({ block: "center" });
     } else if (action === "complete-departure") {
       completeDeparture();
     } else if (action === "start-travel") {
@@ -1377,9 +1381,6 @@
       });
       const empty = workspace.querySelector("#recordsSearchEmpty");
       if (empty) empty.classList.toggle("is-visible", visible === 0);
-    } else if (target && target.id === "priceProjectInput") {
-      const record = getRecord();
-      if (record) record.priceDraft = target.value;
     }
   }
 
@@ -1392,19 +1393,6 @@
     sendText(text);
   }
 
-  function onWorkspaceKeydown(event) {
-    const target = event.target;
-    if (
-      target &&
-      target.id === "priceProjectInput" &&
-      event.key === "Enter" &&
-      !event.isComposing
-    ) {
-      event.preventDefault();
-      estimateBackendProject(state.recordId, target.value);
-    }
-  }
-
   function onDesktopNavClick(event) {
     const button = event.target instanceof Element ? event.target.closest("[data-nav]") : null;
     if (button) goTo(button.dataset.nav);
@@ -1412,7 +1400,6 @@
 
   workspace.addEventListener("click", onWorkspaceClick);
   workspace.addEventListener("input", onWorkspaceInput);
-  workspace.addEventListener("keydown", onWorkspaceKeydown);
   workspace.addEventListener("submit", onWorkspaceSubmit);
   if (desktopNav) desktopNav.addEventListener("click", onDesktopNavClick);
   window.addEventListener("hashchange", syncFromLocation);

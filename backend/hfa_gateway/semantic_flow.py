@@ -275,6 +275,8 @@ def _extract_literal_axes(text):
     examples = [
         {'role': 'user', 'content': '逐字摘录原话中的年龄、症状、时长，各放一个数组。只摘录实际患者信息，不回答医学问题，不换词或数字。原话：我28岁，头痛三天了。'},
         {'role': 'assistant', 'content': '{"年龄":["28岁"],"症状":["头痛"],"时长":["三天"]}'},
+        {'role': 'user', 'content': '同样逐字摘录，保留时间单位原文。原话：我头痛2h。'},
+        {'role': 'assistant', 'content': '{"年龄":[],"症状":["头痛"],"时长":["2h"]}'},
         {'role': 'user', 'content': '同样摘录。原话：没有发热。'},
         {'role': 'assistant', 'content': '{"年龄":[],"症状":[],"时长":[]}'},
         {'role': 'user', 'content': '同样摘录。原话：我31岁，连续拉了两天肚子，感觉全身没劲。'},
@@ -308,7 +310,7 @@ def _extract_literal_axes(text):
     # Never infer duration from age, temperature or a visit waiting time.
     if not axes['时长']:
         pattern=r'(?:从|自从)?(?:昨天|昨晚|昨夜|前天|今天|今早|上周|上月)(?:早上|上午|下午|晚上)?(?:开始|起)?|(?:[0-9零一二两三四五六七八九十百半几数]+)(?:个)?(?:分钟|小时|钟头|天|日|周|星期|礼拜|月|年)(?:了|左右|多)?'
-        candidates=list(dict.fromkeys(m.group() for m in re.finditer(pattern,text)
+        candidates=list(dict.fromkeys(m.group() for m in re.finditer(pattern+'|'+clinical_ledger.SHORT_DURATION.pattern,text,re.I)
             if not any(m.group() in age for age in axes['年龄'])))
         if candidates:
             selected,review=_choice('只选择当前患者实际症状持续多久或何时开始的连续原话。原话内的年龄、预约等待、假设时间不是病程。选择一个候选原文；没有真实病程选未说明病程。',
@@ -381,6 +383,8 @@ def _clinical_proposals(session,text,meaning):
             ('判断原话中实际患者信息的类型，输出症状、年龄、时长、否定、病史、用药、过敏或排除。问题假设和闲聊排除。原话：我肚子疼','症状'),
             ('原话：27岁','年龄'),
             ('原话：大约两周','时长'),
+            ('原话：2h','时长'),
+            ('原话：预约要等30min吗','排除'),
             ('原话：没有发热','否定'),
             ('原话：你好 你会背诗吗','排除'),
             ('原话：如果有人牙疼怎么办','排除'),
@@ -448,7 +452,9 @@ def _clinical_proposals(session,text,meaning):
     relative_duration=(len(proposed)==1 and proposed[0]['类型']=='时长' and bool(re.fullmatch(r'(?:从|自从)?(?:昨晚|昨天|前天|今天|今早|昨夜|上周)(?:早上|上午|下午|晚上)?(?:开始|起)?(?:的|了)?',text)))
     numeric_age=(len(proposed)==1 and proposed[0]['类型']=='年龄' and bool(re.fullmatch(r'\d{1,3}',text))
                  and any(slot in ('年龄','age') for slot in session.last_asked_slots or []))
-    if actual and not (single_slot or relative_duration or numeric_age):
+    short_duration = (len(proposed)==1 and proposed[0]['类型']=='时长'
+                      and clinical_ledger.SHORT_DURATION_ANSWER.fullmatch(text))
+    if actual and not (single_slot or short_duration or relative_duration or numeric_age):
         axes,extra_meta=_extract_literal_axes(text)
         if not isinstance(axes,dict) or set(axes)!={'年龄','症状','时长'} or any(not isinstance(v,list) or any(not isinstance(q,str) for q in v) for v in axes.values()):
             raise llm_client.LlmError('SEMANTIC_EXTRACTION_INVALID','这次未能整理清楚病情，请重新说明。')
@@ -466,6 +472,14 @@ def _clinical_proposals(session,text,meaning):
         checked=[]
         for finding in exact:
             if finding['类型']=='症状':
+                # Verify the full literal severity before accepting a shortened
+                # extraction. Do not infer a symptom from a denied clause.
+                if triage.to_simplified(finding['原文']) == '头痛':
+                    for clause in actual:
+                        if '剧烈头痛' in session.scan_risk(clause):
+                            pos = triage.to_simplified(clause).find('剧烈头痛')
+                            finding['原文'] = clause[pos:pos+4]
+                            break
                 accepted,review=_symptom_evidence_review(finding['原文'])
                 fact_reviews.append(dict(stage='split_symptom_admission',evidence=finding['原文'],accepted=accepted,review=review))
                 if not accepted:continue
@@ -876,6 +890,8 @@ def followup_slot(session, text):
     # The pending slot can survive an intervening non-intake turn.
     if getattr(session.context, 'intake_slot', None) != slot:
         return None
+    if slot == '时间' and clinical_ledger.SHORT_DURATION_ANSWER.fullmatch(text):
+        return 'duration'
     if slot == '时间' and re.fullmatch(
             r'(?:大约|大概|约|已经|持续)?\s*(?:\d{1,4}(?:\.\d{1,2})?|[一二两三四五六七八九十百半几]+)'
             r'\s*(?:个)?(?:分钟|小时|钟头|天|日|周|星期|礼拜|月|年)(?:了|左右)?[。.]?', text):
@@ -889,8 +905,9 @@ def _short_answer_plan(session, text, kind):
     # The model verifies the link to the last question. Never generate a new
     # fact, or interpret a bare number as a duration or a temperature as age.
     label = '时长' if kind == 'duration' else '年龄'
+    units = 'h、hr、hour 表示小时，min、minute 表示分钟。' if kind == 'duration' else ''
     decision, review = _choice(
-        '结合上一问，判断本轮是否明确回答患者的' + label +
+        units + '结合上一问，判断本轮是否明确回答患者的' + label +
         '。若是，仅输出“' + label + '”；若含义不清或另有所指，只输出“不确定”。不要推测其他信息。',
         dict(上一问=session.context.last_question, 当前回答=text), [label, '不确定'])
     fact = dict(kind=kind, text=text, evidence=text, replaces=[])
@@ -913,6 +930,19 @@ def analyze(session, text):
     followup = followup_slot(session, text)
     if followup:
         return _short_answer_plan(session, text, followup)
+    # A department request is not a new symptom. Confirm its meaning before
+    # resuming incomplete intake; leave mixed and directory queries alone.
+    if (not session.summary and session.missing_slots() and
+            re.fullmatch(r'(?:请问|請問|那么|那|所以|现在|現在|我|患者|这种情况|這種情況|应该|應該|该|該|需要|要|可以|去|\s)*'
+                         r'(?:(?:挂|掛|看|选|選|去)(?:什么|什麼|啥|哪[个個一]?)科(?:室)?|'
+                         r'(?:查看|生成|出|给我|給我)?初[诊診](?:结果|結果|小结|小結|报告|報告))'
+                         r'(?:呢|啊|呀|吗|嗎)?[？?。！!]*', text)):
+        answer, review = _choice(
+            '本轮是否仅询问本次患者的初诊科室或初诊结果？不包含新病情、假设、医院名单或预约方式时选是，否则选否。',
+            dict(当前原话=text,已有患者事实=session.clinical_ledger.texts()), ['是','否'])
+        if answer == '是':
+            return dict(route='clinical', purposes=[], clinical_facts=[], current_meaning=text,
+                        intake_request=True), dict(method='reviewed_intake_request', review=review)
     reference_plan, reference_meta = _gpt_reference_task(session, text)
     if reference_plan is not None:
         return reference_plan, dict(method='gpt_focused_reference_task', primary=reference_meta)
@@ -2294,8 +2324,12 @@ def _review_report(session,result):
     # The auditor is not also an author of new, unaudited medical advice.
     report['就诊提示']=[]
     # These boundaries are properties of triage, not model-inferred findings.
-    boundary=(_EMERGENCY_NOTICE if report.get('就诊紧急度')==normalize.URGENCY_EMERGENCY
-              else '仅据目前描述作初步分流，不能排除未提及的风险；如出现呼吸困难、意识异常或症状迅速加重，请立即急诊。')
+    if report.get('就诊紧急度') == normalize.URGENCY_EMERGENCY:
+        boundary = _EMERGENCY_NOTICE
+    elif _headache_fever_only(session):
+        boundary = '如出现突发剧烈头痛、颈部僵硬、意识异常或症状迅速加重，请立即就近急诊。'
+    else:
+        boundary = '如出现呼吸困难、意识异常或症状迅速加重，请立即就近急诊。'
     report['风险提示']=boundary
     session.summary=copy.deepcopy(report)
     return meta
@@ -2305,9 +2339,12 @@ def _clinical(session,text,plan,force_summary=False):
     missing=session.missing_slots()
     level,why=session.risk_verdict()
     if missing and level!=normalize.URGENCY_EMERGENCY and not (force_summary and session.clinical_ledger.slots()['症状']):
-        names={'症状':'主要哪里不舒服','年龄':'患者的年龄','时间':'症状持续多久'}
+        names={'症状':'主要哪里不舒服','年龄':'患者的年龄是多少','时间':'症状持续多久'}
         session.last_asked_slots=[missing[0]]
-        return dict(phase='ask',reply='请问'+names[missing[0]]+'？',json=None,json_ok=False,strategy='semantic_missing_fact')
+        question='请问'+names[missing[0]]+'？'
+        if plan.get('intake_request'):
+            question=('成人和儿童的就诊科室可能不同。' if missing[0]=='年龄' else '还需要补充病情信息才能判断就诊科室。')+question
+        return dict(phase='ask',reply=question,json=None,json_ok=False,strategy='semantic_missing_fact')
     if not accepted and session.summary:
         return dict(phase='ask',reply='这句没有可确认的新病情，现有报告保持原样。',json=None,json_ok=False,strategy='semantic_no_change')
     session.last_asked_slots=[]
@@ -2319,10 +2356,33 @@ def _clinical(session,text,plan,force_summary=False):
         if injury_detail=='无' or not any(injury_detail and injury_detail in f['text'] for f in facts if f['kind']=='symptom'):
             session.last_asked_slots=['受伤情况']
             return dict(phase='ask',reply='摔到了哪里，现在有什么不舒服或外伤表现？',json=None,json_ok=False,strategy='semantic_injury_detail',injury_detail_review=injury_meta)
-    return _clinical_candidate(session, level, why)
+    return _clinical_candidate(session, level, why, text)
 
 
-def _clinical_candidate(session, level, why, correction=None):
+def _headache_fever_only(session):
+    """Restrict the extra review to unqualified adult complaints, not substring hits."""
+    if session.age_value is None or session.age_value < 18:
+        return False
+    facts = session.verified_facts()
+    if {f['kind'] for f in facts} != {'age', 'duration', 'symptom'}:
+        return False
+    symptoms = '、'.join(triage.to_simplified(f['text']) for f in facts if f['kind']=='symptom')
+    symptoms = symptoms.replace('头疼','头痛').replace('发烧','发热')
+    return re.sub(r'[、，,；;和伴及与\s]+', '', symptoms) in ('头痛发热', '发热头痛')
+
+
+def _short_duration(facts):
+    # Only use this review for a single, explicit duration under a day.
+    # Long, conflicting or ambiguous histories stay on the original path.
+    durations = [f['text'] for f in facts if f['kind']=='duration']
+    if len(durations) != 1:
+        return False
+    duration = triage._norm_nums(triage.to_simplified(durations[0]))
+    match = re.fullmatch(r'(?:大约|大概|约|已经|持续)?\s*(\d+(?:\.\d+)?)\s*(?:个)?(小时|分钟|钟头)(?:了|左右)?[。.]?', duration)
+    return bool(match and 0 < float(match[1]) < (1440 if match[2]=='分钟' else 24))
+
+
+def _clinical_candidate(session, level, why, text, correction=None):
     """Use the active ledger only. Revising a report never re-ingests a turn."""
     facts = session.verified_facts()
     directory = catalog.get()
@@ -2340,17 +2400,41 @@ def _clinical_candidate(session, level, why, correction=None):
         routing_input['科室资料'] = [dict(科室=d['科室名称'], 职能=d.get('职能','')) for d in routed[:3]]
     elif routed:
         routing_input['通用分流参考（不代表医院接诊范围）'] = [d['科室名称'] for d in routed]
-    candidate,meta=_call('''根据患者已核验事实给出初诊分流，不作疾病诊断。科室从可用科室选择。年龄必须参与判断，儿童普通不适优先儿科；腹股沟包块等外科问题选外科。紧急危险症状优先急诊，不能被先前否定覆盖。依据只解释为何选择科室，不添加患者没说的病情。''',
+    candidate,meta=_call('''根据患者已核验事实给出初诊分流，不作疾病诊断。科室从可用科室选择。年龄必须参与判断，儿童普通不适优先儿科；腹股沟包块等外科问题选外科。紧急危险症状优先急诊，不能被先前否定覆盖。
+仅报告短时间头痛伴发热的普通成人，未描述其他危险表现或特殊风险时，优先内科或全科门诊尽快评估。不能将普通头痛推断为剧烈头痛，不能只因无法排除某种疾病就选急诊。突发剧烈头痛、颈部僵硬、意识异常等危险表现仍应立即急诊。未提及不代表已否认。
+依据只解释科室和紧急度的事实依据，不添加患者没说的病情。''',
                          routing_input, _CLINICAL_GRAMMAR, 220)
     available=set(departments)
     department = candidate['科室'].strip()
     # A request for emergency care must never become an outpatient card
     # just because the other field was inconsistent or nonstandard.
-    if department in ('急诊科', '急诊'):
-        level = normalize.URGENCY_EMERGENCY
-    urgency = normalize.triage_level(candidate['紧急度'], level)
+    floor = normalize.URGENCY_EMERGENCY if department in ('急诊科','急诊') else level
+    urgency = normalize.triage_level(candidate['紧急度'], floor)
     if urgency is None:
         raise llm_client.LlmError('REPORT_URGENCY_INVALID', '未能核实就诊紧急度。')
+    if (urgency == normalize.URGENCY_EMERGENCY and level == normalize.URGENCY_SOON
+            and not correction and _headache_fever_only(session) and _short_duration(facts)
+            and (session.summary or {}).get('就诊紧急度') != normalize.URGENCY_EMERGENCY):
+        # A model-only escalation needs supporting facts. Do not prime the
+        # second decision with the draft diagnosis or its speculative rationale.
+        # An unclear review, a prior emergency or an emergency rule wins.
+        try:
+            decision, review = _choice(
+                '独立核对当前就医紧急度。逐项核对已知年龄、时长和患者原话。'
+                '若仅为成人短时间头痛伴发热、未报告其他危险表现或特殊风险，请选尽快门诊。'
+                '不能将未提及的病情当成已出现或已排除。若有突发剧烈头痛、颈部僵硬、意识异常、'
+                '快速加重等危险表现、其他需立即评估的情况或无法确认时，选保留急诊。',
+                dict(核验事实=routing_input['患者事实'], 已知年龄=session.age_value,
+                     患者原话=[h['content'] for h in session.history[-8:] if h.get('role')=='user'] + [text]),
+                ['尽快门诊','保留急诊'])
+        except llm_client.LlmError as exc:
+            if exc.code != 'MODEL_INVALID_CHOICE':
+                raise
+            decision, review = '保留急诊', dict(error=exc.code)
+        meta['urgency_review'] = review
+        if decision == '尽快门诊':
+            department = '内科' if '内科' in available else '全科医学科'
+            urgency = level
     if urgency == normalize.URGENCY_EMERGENCY:
         department = '急诊科'
     elif routed and directory.routing_departments:
@@ -2386,7 +2470,7 @@ def _reviewed_clinical(session, text, plan, force_summary):
     level, why = session.risk_verdict()
     # A correction cannot reduce a previously proposed urgency.
     level = normalize.max_level(level, (rejected or {}).get('就诊紧急度'))
-    result = _clinical_candidate(session, level, why, correction)
+    result = _clinical_candidate(session, level, why, text, correction)
     if rejected and result['json'] == rejected:
         raise llm_client.LlmError('REPORT_REVIEW_FAILED', '本次未能修正分诊报告。')
     return result, _review_report(session, result)

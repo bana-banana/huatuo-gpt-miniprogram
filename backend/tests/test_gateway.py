@@ -8,11 +8,24 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from hfa_gateway import catalog, config, llm_client, normalize, privacy, server
+from hfa_gateway import catalog, clinical_ledger, config, llm_client, normalize, privacy, server
 
 
 def response(data):
     return io.BytesIO(json.dumps(data, ensure_ascii=False).encode())
+
+
+class DurationTests(unittest.TestCase):
+    def test_time_units_and_unrelated_numbers(self):
+        for text, display in [('2H','2小时'), ('1.5 hr','1.5小时'), ('30min','30分钟')]:
+            ledger = clinical_ledger.ClinicalLedger()
+            self.assertFalse(ledger.ingest(text, [dict(kind='symptom', evidence=text)]))
+            accepted = ledger.ingest(text, [dict(kind='duration', evidence=text)])
+            self.assertEqual(accepted[0]['evidence'], text)
+            self.assertEqual(ledger.summary(), display)
+        for text in ('2', '38.5', '38.5°C', '2mg', '2Hz', 'H2H', '2h30', '2mg/h', '预约要等2h吗？'):
+            ledger = clinical_ledger.ClinicalLedger()
+            self.assertFalse(ledger.ingest(text, [dict(kind='duration', evidence=text)]), text)
 
 
 class GatewayTests(unittest.TestCase):
@@ -96,7 +109,7 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(info['data']['model_provider'], self.model.provider)
         self.assertNotIn(self.model.key, str(info))
         self.assertEqual(self.call('consent', self.grant_body, origin='https://example.org')[0], 403)
-        for path in ['price', 'project-data', 'triage/chat', 'cross-border']:
+        for path in ['project-data', 'triage/chat', 'cross-border']:
             self.assertEqual(self.call(path, {'text': '模拟问诊'})[0], 403)
         self.assertEqual(self.call('project-data?q=example')[0], 400)
         token = self.grant()
@@ -106,7 +119,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(status, 422)
             self.assertNotIn(value, str(data))
         self.assertEqual(self.call('triage/chat', {'text': '头痛', 'name': 'demo'}, token)[0], 400)
-        self.assertEqual(self.call('price', {'text': '普通门诊诊查费'}, token)[1]['data']['phase'], 'plan')
+        self.assertEqual(self.call('price', {'text': '普通门诊诊查费'}, token)[0], 404)
         self.assertEqual(self.calls, [])
 
     def test_no_key_fails_closed(self):
@@ -179,6 +192,65 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(result['data']['phase'], 'summary')
         self.assertIn('18岁', result['data']['json']['病情摘要'])
         self.assertEqual(session.age_value, 18)
+        self.assertFalse(self.script)
+
+    def test_abbreviated_duration_and_department_request_before_age(self):
+        token = self.grant()
+        self.script = [
+            '医疗就医', '病情', '症状', {'年龄': [], '症状': ['头痛', '发热'], '时长': []},
+            '症状', '症状', '否', '了解了。', '通过',
+            '时长', '已持续两小时。', '通过',
+            '医疗就医', '是', '了解了。', '通过',
+            '年龄', {'科室': '内科', '紧急度': '建议尽快就医', '依据': '模拟核验'},
+            {'通过': True, '风险提示': '', '就诊提示': [], '问题': ''}, '好的。', '通过'
+        ]
+        for message, question in [('头痛、发热', '持续多久'), ('2h', '年龄'), ('我该挂什么科', '年龄')]:
+            status, response = self.call('triage/chat', {'text': message}, token)
+            self.assertEqual(status, 200, response)
+            self.assertEqual(response['data']['phase'], 'ask')
+            self.assertNotIn('json', response['data'])
+            self.assertIn(question, response['data']['reply'])
+        session = privacy.lookup(token).session
+        self.assertEqual(session.missing_slots(), ['年龄'])
+        self.assertEqual([f['evidence'] for f in session.verified_facts()], ['头痛', '发热', '2h'])
+        status, response = self.call('triage/chat', {'text': '28'}, token)
+        self.assertEqual(status, 200, response)
+        self.assertEqual(response['data']['phase'], 'summary')
+        self.assertEqual(response['data']['json']['病情摘要'], '头痛；发热；2小时；28岁')
+        self.assertFalse(self.script)
+
+    def test_short_headache_and_fever_review_only_unsupported_escalation(self):
+        for duration, age, decision, urgent in (
+                ('2h', '23', '尽快门诊', False), ('两小时', '28岁', '保留急诊', True),
+                ('2h', '23', '无法确定', True), ('3天', '23', None, True), ('2h', '9', None, True)):
+            with self.subTest(duration=duration, age=age, decision=decision):
+                token = self.grant()
+                self.script = [
+                    '医疗就医', '病情', '症状', {'年龄': [], '症状': ['头痛', '发热'], '时长': []},
+                    '症状', '症状', '否', '好的。', '通过', '时长', '好的。', '通过', '年龄',
+                    {'科室': '急诊科', '紧急度': '立即急诊', '依据': '模拟模型初稿'},
+                    *([decision] if decision else []),
+                    {'通过': True, '风险提示': '', '就诊提示': [], '问题': ''}, '好的。', '通过']
+                for message in ('头痛、发热', duration, age):
+                    status, result = self.call('triage/chat', {'text': message}, token)
+                    self.assertEqual(status, 200, result)
+                report = result['data']['json']
+                self.assertEqual(report['建议科室'], ['急诊科' if urgent else '内科'])
+                self.assertEqual(report['就诊紧急度'], normalize.URGENCY_EMERGENCY if urgent else normalize.URGENCY_SOON)
+                self.assertEqual('999' in result['data']['reply'], urgent)
+                self.assertEqual(privacy.lookup(token).session.summary, report)
+                self.assertFalse(self.script)
+
+    def test_severe_headache_is_not_lost_in_extraction(self):
+        token = self.grant()
+        self.script = [
+            '医疗就医', '病情', '症状', {'年龄': [], '症状': ['头痛', '发热'], '时长': []},
+            '症状', '症状', '否', {'科室': '内科', '紧急度': '常规门诊即可', '依据': '模拟低估'},
+            {'通过': True, '风险提示': '', '就诊提示': [], '问题': ''}, '好的。', '通过']
+        status, result = self.call('triage/chat', {'text': '剧烈头痛、发热'}, token)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result['data']['json']['病情摘要'], '剧烈头痛；发热')
+        self.assertEqual(result['data']['json']['就诊紧急度'], normalize.URGENCY_EMERGENCY)
         self.assertFalse(self.script)
 
     def test_review_never_accepts_ambiguous_or_repeated_rejection(self):

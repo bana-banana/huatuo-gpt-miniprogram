@@ -56,17 +56,6 @@ def public_answer(result):
     return data
 
 
-def local_price(text):
-    # This feature never needs the patient's chat history, insurance, or remote models.
-    fees, drugs, _ = fee_table.load_member3()
-    result = fee_table.aggregate([{'项目名称': text}], fees, drugs)
-    if not result['合计']['覆盖项目数']:
-        return {'phase': 'ask', 'reply': '本地目录暂无该项目价格，请向医院核实。'}
-    fields = ('本地项目名称', '小计下限', '小计上限', '数量', '状态', '单位')
-    rows = [{k: row.get(k) for k in fields} for row in result['明细']]
-    return {'phase': 'plan', 'bill': {'明细': rows, '合计': result['合计']}}
-
-
 class Gateway(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR may silently steal a running preview's port.
     allow_reuse_address = False
@@ -177,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._allowed(post=True):
             return self._err(403, 'LOCAL_ONLY', '请从本机深港医助页面操作。')
-        if self.path not in ('/api/consent', '/api/revoke', '/api/triage/chat', '/api/price',
+        if self.path not in ('/api/consent', '/api/revoke', '/api/triage/chat',
                              '/api/cross-border', '/api/project-data'):
             return self._err(404, 'NOT_FOUND')
         if self.headers.get_content_type() != 'application/json':
@@ -222,9 +211,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(503, 'BUSY')
             try:
                 with privacy.processing(token) as entry:
-                    if self.path == '/api/price':
-                        result = local_price(text)
-                    elif self.path == '/api/cross-border':
+                    if self.path == '/api/cross-border':
                         result = {'reply': crossborder.answer(crossborder.match(text))}
                     else:
                         if entry.session is None:
