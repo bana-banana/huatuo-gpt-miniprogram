@@ -372,7 +372,7 @@ def handle(session, text):
                      session.summary.get('病情摘要', '不适'), GENERIC_PRICE_REPLY)
         return _result(session, text, reply, 'after_summary_price', model_called=False)
     # Administrative facts remain deterministic. Personal medical questions use the local model.
-    if guard and guard['category'] in ('reimburse', 'location', 'currency', 'invoice', 'discount', 'prep',
+    if guard and guard['category'] in ('payment', 'location', 'currency', 'invoice', 'discount', 'prep',
                                        'prep_advice', 'expert_filter', 'courtesy', 'identity', 'off_topic'):
         return _result(session, text, guard['reply'], 'intent_guard:' + guard['category'], guard=guard['category'])
     reply, meta = _answer(session, text)

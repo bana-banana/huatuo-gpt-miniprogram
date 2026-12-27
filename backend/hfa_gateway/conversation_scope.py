@@ -8,7 +8,7 @@ VERSION='2026-11-15-medical-scope-v16-current-evidence'
 CHOICES=['医疗就医','助手身份','医院资料范围','科室资料范围','能力资料范围','无关话题','反馈纠错','问候状态','含义不明']
 SCOPE_PROMPT='''你是深港医助的服务范围判断器，只选择一个给定类别，不回答问题。
 先读最近对话、已有小结、待补问诊项和当前完整原话，理解用户现在真正要做什么。当前原话优先；上下文用于理解省略、指代、对助手提问的短答和正在继续的就医任务。不能要求用户每句话都重复症状或“就医”字样。
-医疗就医：患者实际症状、年龄、时长、否定、纠正、假设医学问题、诊疗健康解释、医院医生、费用医保、预约等待、就诊前准备、检查注意事项和资料来源。已有医疗任务的自然追问、简短确认、补充条件也属此类，不必新增病情；同句有真实患者信息则保留医疗就医，不能因混有闲聊而丢病情。
+医疗就医：患者实际症状、年龄、时长、否定、纠正、假设医学问题、诊疗健康解释、医院医生、费用、医疗券和先导计划、预约等待、就诊前准备、检查注意事项和资料来源。已有医疗任务的自然追问、简短确认、补充条件也属此类，不必新增病情；同句有真实患者信息则保留医疗就医，不能因混有闲聊而丢病情。
 助手身份：询问你是谁、名称、是不是深港医助，或纠正助手身份。
 医院资料范围：询问已经收录哪些医院、有谁的数据，不是在问哪家更好。
 科室资料范围：询问收录了哪些科室，不是在描述患者的症状。
@@ -118,7 +118,7 @@ def _contextual_request(text,session):
 def _classify_literal(text):
     """Classify the whole current utterance before consulting old intake.
 
-    Huatuo follows short demonstrated decisions more reliably than a binary
+    GPT follows short demonstrated decisions more reliably than a binary
     medical gate followed by a contradictory second classifier. Examples are
     model context; application code does not match their words.
     """
@@ -145,9 +145,9 @@ def _classify_literal(text):
     grammar='root ::= '+' | '.join(__import__('json').dumps(value,ensure_ascii=False) for value in CHOICES)
     with sf._model_lock:
         raw,meta=llm_client.chat(messages,max_tokens=25,temperature=0,max_retries=0,
-            extra_body={'grammar':grammar,'repeat_penalty':1.05},base_url=sf.config.LLM_BASE_URL)
+            extra_body={'grammar':grammar,'repeat_penalty':1.05},base_url=sf.config.MODEL.base_url)
     category=raw.strip()
-    meta.update(decision=category,method='huatuo_whole_utterance_scope_examples')
+    meta.update(decision=category,method='gpt_whole_utterance_scope_examples')
     if category in ('无关话题','含义不明'):
         clinical,review=sf._choice('判断本轮是否提出医疗就医问题或提供患者信息。患者或亲友的实际不适、年龄、症状持续时长、症状否认改善、检查费用、医生预约、就诊等待全部属于医疗。例如29岁、7岁、3天了、现在不疼了均选医疗。一句话同时提供多个症状、年龄时长仍属医疗。是则输出医疗，否则输出其他。问助手身份、已有数据目录、表示舒服、批评回答选其他。',text,['医疗','其他'])
         meta['medical_evidence_check']=review
@@ -156,6 +156,10 @@ def _classify_literal(text):
 
 
 def _classify_current(text,session=None):
+    # A potential short answer is assessed with the previous question
+    # in semantic_flow, not as an isolated new request or hospital lookup.
+    if sf.followup_slot(session, text):
+        return '医疗就医', dict(method='pending_intake_answer')
     category,meta=_classify_literal(text)
     if category=='医疗就医':return category,meta
     # A product-directory guess needs words asking about this assistant or
@@ -175,7 +179,7 @@ def _classify_current(text,session=None):
             ('原话：挂号需要什么证件','医疗'),
             ('原话：去看医生要带什么','医疗'),
             ('上文：尿液分析8.6元/次。原话：这是单次还是全程','医疗'),
-            ('上文：挂号目录单价。原话：那这个是医保后自付吗','医疗'),
+            ('上文：挂号目录单价。原话：那这个是用券后自付吗','医疗'),
             ('原话：你是谁','其他'),('原话：你收录了哪些医院','其他'),
             ('上文：就医费用。原话：帮我背一首古诗','其他'),
             ('上文：就医费用。原话：这首诗是什么意思','其他'),
