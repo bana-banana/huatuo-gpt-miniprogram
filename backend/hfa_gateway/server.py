@@ -11,7 +11,7 @@ from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hfa_gateway import (config, conversation_scope, crossborder, fee_table, fx,
+from hfa_gateway import (billing, config, conversation_scope, crossborder, fee_table, fx,
                          llm_client, privacy, project_data, triage, visit_fee)
 
 WEB = Path(__file__).resolve().parents[2] / 'web'
@@ -19,7 +19,7 @@ STATIC = {
     'index.html': 'text/html; charset=utf-8', 'styles.css': 'text/css; charset=utf-8',
     'icon.svg': 'image/svg+xml', 'manifest.webmanifest': 'application/manifest+json',
     **{name + '.js': 'text/javascript; charset=utf-8'
-       for name in ('runtime-config', 'services', 'record-views', 'privacy', 'app')},
+       for name in ('runtime-config', 'services', 'billing', 'record-views', 'privacy', 'app')},
 }
 API_TOKEN = os.getenv('HFA_API_TOKEN', '').strip()
 _slots = threading.BoundedSemaphore(2)
@@ -39,6 +39,7 @@ def health(*, force=False):
                 'model_id': config.MODEL.id, 'code': info.get('code', ''),
                 'message': info.get('message', ''), 'demo_data': config.DEMO_DATA,
                 'privacy_version': privacy.VERSION, 'idle_seconds': privacy.TTL,
+                'payment_policies': billing.RULES,
             }
         return dict(_status[1])
 
@@ -167,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed(post=True):
             return self._err(403, 'LOCAL_ONLY', '请从本机深港医助页面操作。')
         if self.path not in ('/api/consent', '/api/revoke', '/api/triage/chat',
-                             '/api/cross-border', '/api/project-data'):
+                             '/api/cross-border', '/api/project-data', '/api/billing/estimate'):
             return self._err(404, 'NOT_FOUND')
         if self.headers.get_content_type() != 'application/json':
             return self._err(415, 'JSON_ONLY')
@@ -180,6 +181,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except (ValueError, RecursionError):
             return self._err(400, 'BAD_JSON')
+        # Local billing requests never enter the consultation or model workflow.
+        if self.path == '/api/billing/estimate':
+            try:
+                return self._ok(billing.estimate(body))
+            except billing.InvalidEstimate as exc:
+                return self._err(422, 'BILLING_INPUT', str(exc))
         token = self.headers.get('X-Consultation', '')
         try:
             if self.path == '/api/revoke':

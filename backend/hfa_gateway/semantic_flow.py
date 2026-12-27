@@ -166,7 +166,7 @@ def _fact_admission(text,meaning,clause,category):
     return _choice('''判断候选片段是否真实提供了当前患者的一项信息，可收录输出是，否则输出否。
 可收录的信息包括年龄、持续时长、实际症状、明确否认某项症状、饮食精神大小便状态、病史、用药和过敏。
 年龄和时长本身就是问诊事实，不需要同时描述症状，也不要求回答上一轮刚问的那个项目。例如上一轮问持续多久，用户先回答7岁，仍然收录年龄。
-假设、收费态度、嫌贵与否、医保、报价是否含其他检查、医院安排、预约天数比较、医院或地区谁更快、投诉和记录要求不可收录。候选类型可能误判，必须理解完整原话。
+假设、收费态度、嫌贵与否、支付政策、报价是否含其他检查、医院安排、预约天数比较、医院或地区谁更快、投诉和记录要求不可收录。候选类型可能误判，必须理解完整原话。
 例：7岁了→是；大约两周→是；没有发热→是；吃饭和精神还可以→是；我35岁→是；我不是嫌贵→否；想确认别的检查是否算进价格→否；如果有人头晕→否；香港更快吗→否；所以香港一定等1天深圳一定等7天→否。
 只判断本次候选片段，输出是或否。''',dict(完整原话=text,本轮文意=meaning,候选片段=clause,初步类型=category),['是','否'])
 
@@ -548,7 +548,7 @@ def _registration_fee_scope(text):
     if '挂号' not in value or not _fee_request_evidence(text):return False
     # Multiple services, negation, budgets and geographical comparisons
     # cannot be answered by a registration-family unit-price list.
-    if re.search(r'检查|化验|抽血|验血|手术|治疗|药|全程|总共|一共|合计|和|与|及|、|加|除了|不问|不查|不要|不用|不是|比较|对比|分别|两地|深港|跨境|报销|自付|医保|包含|包括|来源|出处|链接|单次|单位',value):return False
+    if re.search(r'检查|化验|抽血|验血|手术|治疗|药|全程|总共|一共|合计|和|与|及|、|加|除了|不问|不查|不要|不用|不是|比较|对比|分别|两地|深港|跨境|报销|自付|医疗券|先导计划|包含|包括|来源|出处|链接|单次|单位',value):return False
     return not ('深圳' in value and '香港' in value)
 
 def _fee_request_evidence(text):
@@ -1213,7 +1213,7 @@ def analyze(session, text):
         meta['waiting_type_review']=type_meta
     if primary in ('费用','澄清','一般','病情') and not record_instruction and getattr(session.context,'semantic_price',None):
         last_price=session.context.semantic_price
-        continuation,continuation_meta=_choice('判断本轮与上次报价的关系。仅追问单次还是全程、是否包含别项、是不是医保后自付、仅要求某个已报价项目，均输出延续。明确换成其他项目或其他医院费用输出新收费。假设医学问题、记录方式、退出查价、实际新增病情等非收费任务输出无关。不是嫌贵是在说明收费态度，不是病情否定。只输出一个标签。',
+        continuation,continuation_meta=_choice('判断本轮与上次报价的关系。仅追问单次还是全程、是否包含别项、是不是政策试算后自付、仅要求某个已报价项目，均输出延续。明确换成其他项目或其他医院费用输出新收费。假设医学问题、记录方式、退出查价、实际新增病情等非收费任务输出无关。不是嫌贵是在说明收费态度，不是病情否定。只输出一个标签。',
             dict(上次询问=last_price.get('question',''),已报价项目=last_price.get('plan'),本轮文意=meaning,本轮原话=text),['延续','新收费','无关'])
         continuation_meta['decision']={'延续':'continue','新收费':'new','无关':'unrelated'}.get(continuation.strip(),continuation.strip())
         plan['price_continuation']=continuation.strip()=='延续'
@@ -1762,8 +1762,8 @@ def _price_literal_reply(bill,focus):
         return '以下是各项目按所列单位计价的目录单价，不是整个看病过程的总费用：\n'+lines+'\n'+boundary
     if focus=='包含项目':
         return '当前报价仅包含以下明细，没有额外加入其他检查或诊查项目：\n'+lines+'\n'+boundary
-    if focus=='医保口径':
-        return '不是。这是以下项目的目录参考价，不是医保报销后的个人自付金额：\n'+lines+'\n实际自付需按参保政策、项目报销范围和医院结算核实。'
+    if focus=='自付口径':
+        return '不是。这是以下项目的目录参考价，不是用券或获资助后的个人自付金额：\n'+lines+'\n请在费用预估页选择长者医疗券或医管局病人先导计划试算，实际自付以医院结算为准。'
     if focus=='目录单价':return lines+'\n'+boundary
     return ''
 
@@ -1948,7 +1948,7 @@ def _cost_literal_reply(hit,records,focus,exchange,hospital_targets=None):
     if any('香港' in r['route'] and '符合资格' in r['route'] for r in records):
         blocks.append('香港金额适用于资料所列符合资格的公立资助路线；具体资格按官方规则确认。')
     if any('深圳' in r['route'] and '全自费' in r['route'] for r in records):
-        blocks.append('深圳金额为普通公立全自费参考，未预扣医保报销；个人报销后的自付须按参保政策与实际结算核实。')
+        blocks.append('深圳金额为普通公立全自费参考，未扣除医疗券或先导计划资助，实际自付以院方结算为准。')
     blocks.append('以上是资料设定情景的预算，非各院已核实全程报价；公示单价计入也含设定数量，实际收费需核实。')
     if focus=='预算拆分' and exchange:
         blocks.append('原表换算按固定比较假设1港元＝'+'／'.join(dict.fromkeys(x['rate'] for x in exchange))+'元人民币，不是实时汇率或银行结算价。')
@@ -2053,13 +2053,13 @@ def _review(session,text,plan,result,hit=None):
     if result.get('registration_fee_catalog') is not None and plan.get('purposes')==['cost']:
         evidence=result['registration_fee_catalog']
         reply=_registration_fee_reply(evidence)
-        verdict,audit=_choice('只审核这份挂号费目录答复是否忠于原始项目名称、单价和单位，以及是否回应所问费用。目录条目不是账单，不能相加成总价，不能称为深圳统一现价或医保后自付。限定号别无匹配时如实说明不能核实是合格的，不能要求编造价格。无具体错误通过，有具体错误退回。',
+        verdict,audit=_choice('只审核这份挂号费目录答复是否忠于原始项目名称、单价和单位，以及是否回应所问费用。目录条目不是账单，不能相加成总价，不能称为深圳统一现价或政策试算后自付。限定号别无匹配时如实说明不能核实是合格的，不能要求编造价格。无具体错误通过，有具体错误退回。',
             dict(当前问题=text,本地目录证据=evidence,待审回复=reply),['通过','退回'])
         if verdict!='通过':raise llm_client.LlmError('SEMANTIC_REVIEW_FAILED','挂号收费资料暂未完成核验，请稍后重试。')
         return reply,dict(method='literal_registration_catalog_then_model_review',
             decision={'通过':True,'回答':reply},audit=audit)
     if plan.get('service_task')=='visit_preparation':
-        reply=('可以带上身份证或适用的就诊证件、医保凭证，以及既往病历、检查报告和正在使用的药物清单，提前整理过敏史。'
+        reply=('可以带上身份证或适用的就诊证件，以及既往病历、检查报告和正在使用的药物清单，提前整理过敏史。'
                '\n\n如已预约，请核对院区、科室和就诊时间；是否空腹或停药应按预约单或医生要求，不要自行停药。')
         if (session.summary or {}).get('就诊紧急度')==normalize.URGENCY_EMERGENCY:
             reply=_EMERGENCY_NOTICE+'不要为了收齐资料耽误就医。\n\n'+reply
@@ -2108,7 +2108,7 @@ def _review(session,text,plan,result,hit=None):
     if result.get('bill') or (plan.get('price_continuation') and getattr(session.context,'semantic_price',None)):
         payload['收费证据']=result.get('bill') or getattr(session.context,'semantic_price',{}).get('bill')
         payload['收费项目']=result.get('plan') or getattr(session.context,'semantic_price',{}).get('plan')
-        payload['收费口径']='目录项目单价及单位，不是完整就诊总价，也不是医保后自付额。不能额外加入未要求项目；报销需按参保政策和实际结算核实。'
+        payload['收费口径']='目录项目单价及单位，不是完整就诊总价，也不是政策试算后自付额。不能额外加入未要求项目；政策资格及金额需向院方核实。'
         payload['候选答复']=''
         if plan.get('price_continuation'):
             focus,focus_meta=_plain('解释用户本轮对已有报价具体要确认什么，用一个短句，只摘出当前疑问，不重复报价或回答。',text,50)
@@ -2128,7 +2128,7 @@ def _review(session,text,plan,result,hit=None):
         elif plan.get('purposes')==['appointment']:
             payload['回答要求']='仅按本轮目标医院证据简要写预约步骤和必要证件。没有的渠道不能编造，不添加费用或等待对比，不重复病情建议。只按用户已明确的身份及所问条件回答，不能从资料受众推断患者身份或补充专属登记流程。'
         elif plan.get('purposes')==['cost'] and any(r.get('kind') in ('cost','comparison') for r in payload['资料证据']):
-            payload['回答要求']='只回答当前所问费用范围。两地路线参考费用须保留当地币种、覆盖窗口和资格口径；服务类型不是资格条件，资料未载具体资格规则时只说符合资格公立资助适用、具体资格按官方规则确认，不自拟资格。公示部分、作者预算与合计分别标清，不能把预算叫医院核实报价或医保后自付。深圳各医院共用参考预算不能据此判定各院实际收费相同或谁更便宜。折人民币沿用原资料固定比较汇率假设，不能称为实时汇率或银行结算价。资料边界供理解和审核，仅展示本轮相关限制，不整段照搬编表注释。'
+            payload['回答要求']='只回答当前所问费用范围。两地路线参考费用须保留当地币种、覆盖窗口和资格口径；服务类型不是资格条件，资料未载具体资格规则时只说符合资格公立资助适用、具体资格按官方规则确认，不自拟资格。公示部分、作者预算与合计分别标清，不能把预算叫医院核实报价或政策试算后自付。深圳各医院共用参考预算不能据此判定各院实际收费相同或谁更便宜。折人民币沿用原资料固定比较汇率假设，不能称为实时汇率或银行结算价。资料边界供理解和审核，仅展示本轮相关限制，不整段照搬编表注释。'
             system=system.replace('最多220字。','按路线分段，最多400字。')
         elif plan.get('purposes')==['waiting']:
             payload['回答要求']='只回答当前所问等待类型。历史手术范围必须明确日期、月或周单位及手工预计/历史统计性质，不能当当前号源、首诊中位数或P90，也不能把不同性质的等待数相加推算总等待。资料边界用于理解和审核，只展示相关限制。'
@@ -2152,13 +2152,13 @@ def _review(session,text,plan,result,hit=None):
         payload['回答要求']+='本轮无医院或专家证据，不得声称某医院或科室有治疗经验、擅长或质量更好。'
         if plan.get('record_instruction'):
             payload['最近对话']=[]
-            payload['回答要求']='简短确认不会把费用、检查咨询、医保或闲聊当成患者症状。只回应本轮记录要求，不重复报价或之前的话题，不声称已删除未实际删除的临床事实。'
+            payload['回答要求']='简短确认不会把费用、检查咨询、支付政策或闲聊当成患者症状。只回应本轮记录要求，不重复报价或之前的话题，不声称已删除未实际删除的临床事实。'
         if (payload.get('报告') or {}).get('就诊紧急度')==normalize.URGENCY_EMERGENCY:
             payload['回答要求']='患者已经有明确的立即急诊结论。直接回应本轮问题，保留以下提醒：'+_EMERGENCY_NOTICE+'不能说如果严重才去、可以考虑急诊，也不重复追问或转去查等待资料。'
         elif plan.get('recovery_question'):
             payload['核验事实']=[f['text'] for f in session.verified_facts()]
             payload['回答要求']='用户问已描述不适多久会好，是病程恢复问题。结合已核验病情作简短医学解释；病因未确定时不能保证恢复日期或凭空下诊断。必要时给出与当前症状相关的复诊/急诊界限，不反问已经给出的年龄和时长。不得查询或提及医院首诊、手术排期和任何轮候统计，不生成或更改病情报告，不把这个问题当新增症状。'
-        payload['回答要求']+='仅当本轮在询问就诊前准备时，直接说明患者及陪同监护人证件、医保或就诊卡、既往病历与检查资料、正在使用的药物及过敏信息等相关材料；材料是否必需以目标医院要求为准。这是在问去医院看诊的携带资料，不是在问居家急救用品，不要求购买或准备纱布、绷带、消毒液、急救包。儿童就诊应带患儿可用的身份证明及监护人证件，不能只说让家长带自己的身份证。没有明确检查项目或医嘱，不擅自要求空腹、停药或改变用药，不建议购买或自行服用止痛药、消炎药等。保留已有就诊紧急度，需急诊时不能为了收齐材料延误。不编造已安排的检查或患者病史。'
+        payload['回答要求']+='仅当本轮在询问就诊前准备时，直接说明患者及陪同监护人证件、就诊卡、既往病历与检查资料、正在使用的药物及过敏信息等相关材料；材料是否必需以目标医院要求为准。这是在问去医院看诊的携带资料，不是在问居家急救用品，不要求购买或准备纱布、绷带、消毒液、急救包。儿童就诊应带患儿可用的身份证明及监护人证件，不能只说让家长带自己的身份证。没有明确检查项目或医嘱，不擅自要求空腹、停药或改变用药，不建议购买或自行服用止痛药、消炎药等。保留已有就诊紧急度，需急诊时不能为了收齐材料延误。不编造已安排的检查或患者病史。'
     if plan.get('purposes')==['waiting'] and not any(r.get('kind')=='waiting' for r in (hit or {}).get('rows',[])):
         payload['资料口径']='本次没有与本轮查询匹配的实际等待范围或统计口径，不能提供或比较具体时长。放号窗口不是实际等待时长。直接说明资料不足，不用其他医院、其他阶段或其他病种资料替代。'
     if plan.get('purposes')==['cost'] and not result.get('bill') and not (hit or {}).get('rows'):
@@ -2168,7 +2168,7 @@ def _review(session,text,plan,result,hit=None):
             system='根据本轮实际缺少的收费范围生成一个简短澄清问题，只输出问句，不能增加其他回答。'
     if result.get('bill') and plan.get('purposes')!=['source']:
         payload['回答格式']='固定单价上下限相同时只说一个数字，例如19元/次，不写19~19元。单价不同才写区间，保留币种与计价单位。'
-        payload['回答要求']='按当前提问直接说明已核实的项目、单价或范围；需要引用金额时明确为本地目录参考价，不是医院当日结算或医保后自付。只解释这一轮询问的口径，不附加其他项目，也不加“如有需要可继续询问”等结尾。'
+        payload['回答要求']='按当前提问直接说明已核实的项目、单价或范围；需要引用金额时明确为本地目录参考价，不是医院当日结算或政策试算后自付。只解释这一轮询问的口径，不附加其他项目，也不加“如有需要可继续询问”等结尾。'
     expert_records=_expert_literal_records(hit) if plan.get('purposes')==['expert'] else []
     displayed_experts,expert_limit_review=_expert_relevant_records(text,plan,expert_records,[x['text'] for x in session.verified_facts()]) if expert_records else ([],[])
     literal_experts=_expert_literal_reply(hit,displayed_experts) if expert_records else ''
@@ -2189,15 +2189,15 @@ def _review(session,text,plan,result,hit=None):
     price_focus_meta=None
     price_records=_price_literal_records(payload.get('收费证据'))
     if not literal_report and not literal_experts and plan.get('purposes')==['cost'] and price_records:
-        price_focus,price_focus_meta=_choice('''理解本轮对已有报价的具体疑问，只输出一个类别：计价范围、包含项目、医保口径、目录单价、其他。
-计价范围指确认报价是单次/每个单位还是整个就诊全程；包含项目指确认这份报价已经包含哪些项目；医保口径指确认已有数字是不是报销后的自付金额；目录单价指只问已有项目的单价。
-必须按当前原话的完整文意选择，不能看到词语就套用。混合多个要求、医院比较、问能否报销或报销比例、问应该做哪些检查及其余问题选其他；含义不清也选其他。''',
+        price_focus,price_focus_meta=_choice('''理解本轮对已有报价的具体疑问，只输出一个类别：计价范围、包含项目、自付口径、目录单价、其他。
+计价范围指确认报价是单次/每个单位还是整个就诊全程；包含项目指确认这份报价已经包含哪些项目；自付口径指确认已有数字是不是扣券或资助后的自付金额；目录单价指只问已有项目的单价。
+必须按当前原话的完整文意选择，不能看到词语就套用。混合多个要求、医院比较、问能否用券或获得资助、问应该做哪些检查及其余问题选其他；含义不清也选其他。''',
             dict(当前原话=text,本轮文意=payload.get('必须直接解释的疑问'),已有报价项目=price_records),
-            ['计价范围','包含项目','医保口径','目录单价','其他'])
+            ['计价范围','包含项目','自付口径','目录单价','其他'])
         price_focus=price_focus.strip()
         literal_price=_price_literal_reply(payload.get('收费证据'),price_focus)
         if literal_price:
-            payload['回答要求']='直接解释模型已理解的本轮收费疑问：'+price_focus+'。逐项核验报价项目、币种、单价和单位。只能说明已有报价的范围，不能增加其他项目、计算全程总价或承诺医保报销。已有明确报价时不要反问用户要问什么。'
+            payload['回答要求']='直接解释模型已理解的本轮收费疑问：'+price_focus+'。逐项核验报价项目、币种、单价和单位。只能说明已有报价的范围，不能增加其他项目、计算全程总价或承诺扣券或资助。已有明确报价时不要反问用户要问什么。'
     literal_source=_source_literal_reply(hit) if plan.get('purposes')==['source'] else ''
     literal_cost=''
     cost_focus_meta=None

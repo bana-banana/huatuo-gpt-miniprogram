@@ -3,6 +3,7 @@
 从项目根目录双击 [启动深港医助.cmd](../启动深港医助.cmd)，按[启动说明](../README.md)使用自动打开的新页面。网页和 API 由同一个本机进程提供，不要双击 HTML 文件或单独运行静态文件服务器。页面不接收或保存 API 密钥。
 
 - `privacy.js`：首次发送前分别授权、隐私保护中心、清空和撤回、可选定位。
+- `billing.js`：在本机按[两项门诊政策](../docs/billing.md)试算虚构账单。
 - `services.js`：只请求同源路径，临时授权只在内存中保存；`runtime-config.js` 仅设置超时时间。
 - `app.js` 和 `record-views.js`：临时问诊、记录、示例费用与路线。详见[数据说明](../docs/privacy.md)。
 

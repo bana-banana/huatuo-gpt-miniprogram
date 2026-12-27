@@ -97,6 +97,20 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(status, 200)
         return data['data']['token']
 
+    def test_local_billing_is_separate_from_consultation(self):
+        bill = dict(policy_choice='ha_pilot', hospital_id='hku-szh', department_id='内科',
+                    visit_date='2026-12-27', service_confirmed=True, visit_type='specialist',
+                    ha_followup_eligible=True, ha_pilot_approved=True, eligible_fee_rmb=600,
+                    ineligible_fee_rmb=150, ha_subsidy_remaining_rmb=2000)
+        code, info = self.call('billing/estimate', bill)
+        self.assertEqual((code, info['data']['cash']), (200, 250))
+        for extra in (dict(policy_choice=['hcv', 'ha_pilot']), dict(text='private'), dict(insuranceId='employee')):
+            code, info = self.call('billing/estimate', dict(bill, **extra))
+            self.assertEqual((code, info['error']['code']), (422, 'BILLING_INPUT'))
+        self.assertEqual(self.call('billing/estimate', bill, origin='https://example.org')[0], 403)
+        self.assertFalse(self.calls)
+        self.assertFalse(privacy._grants)
+
     def test_disclosure_and_access(self):
         for field, value in [('health', False), ('transfer', 'true'), ('transfer', False), ('version', 'old')]:
             status, _ = self.call('consent', {**self.grant_body, field: value})

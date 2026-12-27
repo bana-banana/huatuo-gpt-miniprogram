@@ -13,7 +13,7 @@ MODEL_TIMEOUT = 12.0
 _model_slot = threading.BoundedSemaphore(1)
 _INTENTS = ('问价', '抱怨价格', '比较价格', '砍价', '核实真假', '问收费规则', '其他')
 _GRAMMAR = r'''root ::= ("问价" | "抱怨价格" | "比较价格" | "砍价" | "核实真假" | "问收费规则" | "其他") "\",\"points\":[],\"answer\":\"" [\u4e00-\u9fff，]{6,24} "。" [\u4e00-\u9fff，]{6,24} "。\"}"'''
-_JUDGEMENT = re.compile(r'贵|便宜|合理|乱来|投诉|划算|真假|真的|做错|折|为什么|为何|怎么|标准|含药|医保|能报|报销|比|优惠|减免')
+_JUDGEMENT = re.compile(r'贵|便宜|合理|乱来|投诉|划算|真假|真的|做错|折|为什么|为何|怎么|标准|含药|医疗券|先导计划|自付|比|优惠|减免')
 _FORBIDDEN = re.compile(r'编码|匹配|目录条数|档，按区间估算|覆盖\s*\d+\s*项|示例|演示|mock|测试|后端|接口|网关|字段|参数|要的[话]我可以|要不[要]我|需要的[话]我|去深圳|来深圳|过关|过境|来港|本院|我院|免费|(?<![\d.])0(?:\.0+)?\s*元|骨科|皮肤科|全科|(?<![\u4e00-\u9fff])外科')
 
 
@@ -45,10 +45,10 @@ def evaluate(text, facts, context=None):
     timeout = max(0.01, min(MODEL_TIMEOUT, config.COMPREHEND_TIMEOUT_SEC))
     # Only the caller reads the worker-local result. A late worker cannot touch sessions.
     done, output = threading.Event(), []
-    system = ('理解患者的真实意图，贵是抱怨，比是比较，折扣是砍价，真的吗是核实，含药或医保是问规则。'
+    system = ('理解患者的真实意图，贵是抱怨，比是比较，折扣是砍价，真的吗是核实，含药或资助是问规则。'
               '只输出JSON，intent选：' + '/'.join(_INTENTS)
               + '。三条约束：points空数组，answer两句，每句约十字，句子完整；'
-              '只回应疑虑，不报价不提项目名；不编原因，不承诺优惠或报销。事实：'
+              '只回应疑虑，不报价不提项目名；不编原因，不承诺优惠或资助。事实：'
               + facts.get('提示事实', '')[:90])[:400]
     user = text
     if context and getattr(context, 'last_ask_text', ''):
@@ -155,7 +155,7 @@ def compose(text, facts, result):
         '比较价格': '比较时要看服务内容、计价单位和数量是否一致，单看总额不够。',
         '砍价': '优惠或减免需要收费处确认，这里不能擅自改价或承诺折扣。',
         '核实真假': '目录里登记的价格可以核查，但不能据此判断整张账单是否正确。',
-        '问收费规则': '收费按实际服务和数量逐项计算，支付及报销范围还需向收费处核实。',
+        '问收费规则': '收费按实际服务和数量逐项计算，支付及资助范围还需向收费处核实。',
         '其他': '这笔费用需要结合完整清单核对，单凭目前的信息不能判断是否有误。',
     }
     reply = openings[result['intent']]
@@ -176,8 +176,8 @@ def compose(text, facts, result):
         focus = '每项单价乘实际数量，再按清单加总，不能把备选项目全部相加。'
     elif '标准' in text:
         focus = '收费目录提供项目名称、单价和计价单位，实际结算还要核实完整清单。'
-    elif re.search(r'医保|报销|能报', text):
-        focus = '能否报销取决于参保政策、机构及具体项目，目录价不等于自付额。'
+    elif re.search(r'医疗券|先导计划|自付', text):
+        focus = '目录价不等于自付额，医疗券和先导计划请到费用预估页分开试算。'
     if focus:
         reply = focus
     rows = facts.get('candidates', [])[:2]

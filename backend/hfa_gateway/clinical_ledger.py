@@ -12,7 +12,7 @@ import re
 KINDS = frozenset(('symptom', 'age', 'duration', 'negative', 'history', 'sex',
                    'allergy', 'medication', 'correction'))
 CLINICAL_KINDS = frozenset(('symptom',))
-_ADMIN = re.compile(r'医院|哪家|哪间|挂号|预约|排队|轮候|等号|等待时间|费用|金额|价格|多少钱|收费|医保|报销|深圳|香港|地址|公众号|投诉|推荐|擅长|专家|诊断报告|小结|报告里')
+_ADMIN = re.compile(r'医院|哪家|哪间|挂号|预约|排队|轮候|等号|等待时间|费用|金额|价格|多少钱|收费|医疗券|先导计划|报销|深圳|香港|地址|公众号|投诉|推荐|擅长|专家|诊断报告|小结|报告里')
 _HYPOTHETICAL = re.compile(r'如果|假如|假设|万一|以后|将来|会不会|是不是|是否|可能会|担心|害怕|想了解|想知道|有哪些|是什么|为什么|怎么(?:办|治疗|判断|引起)')
 _QUESTION = re.compile(r'[?？]|(?:吗|么|呢)[。！!\s]*$')
 _DENIAL = re.compile(r'没有|并无|未曾|未出现|未发生|未伴有|否认|冇|无|不是|并非|不(?:再|曾|伴有|伴随)?(?=发热|发烧|胸痛|咳嗽|呕吐|头晕|气促|疼痛|腹痛|呼吸困难)')

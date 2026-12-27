@@ -5,7 +5,7 @@
     1. 模型在价格预测 Prompt 下只输出"项目清单"（项目名/数量/是否必需/备注）
     2. 后端拿清单查成员3 的费用表（精确 → 别名 → 包含 → 模糊）
     3. 查不到就标"暂无本地数据"，不用模型凭记忆补价格
-    4. 汇总区间与自费/保险拆分由后端计算
+    4. 目录价格与政策试算分开处理
 """
 import re
 import time
@@ -18,9 +18,7 @@ from . import (catalog, comprehend, config, crossborder, fee_table, json_extract
 # 三件必问信息（Prompt 里写明"先了解三件事"）
 NEED_SYMPTOM = ["牙", "疼", "痛", "补", "洗", "拔", "种", "检", "查", "复查", "体检", "闷", "咳",
                 "胸", "腹", "头", "眼", "耳", "鼻", "喉", "皮肤", "妇科", "月经", "骨", "关节"]
-NEED_PAY = ["医疗券", "保险", "商保", "自费", "自付", "赔付", "报销", "支付",
-            # 深港场景里更常说的是「医保 / 社保 / 现金 / 刷卡」，不收这些等于没听见
-            "医保", "社保", "现金", "刷卡", "银行卡", "港币", "人民币"]
+NEED_PAY = ["医疗券", "先导计划", "自费", "自付", "支付", "现金", "刷卡", "银行卡", "港币", "人民币"]
 
 # 症状词：**只收「身体不舒服」的说法**，一个字都不收诊疗项目名
 # （补 / 洗 / 拔 / 种 / 检 / 查 / 体检 归 procedure 管，混进来会把「补牙多少钱」
@@ -197,7 +195,7 @@ def _ask_price_line(miss):
     if any(("症状" in m) or ("就诊目的" in m) for m in miss):
         need.append("这次是看什么——哪里不舒服，或者想做哪项检查 / 治疗（例如「补牙」「心脏彩超」）")
     if any("支付" in m for m in miss):
-        need.append("支付方式——纯自费，还是有内地医保 / 商业保险")
+        need.append("支付方式——自费、长者医疗券或医管局病人先导计划")
     if not need:
         need.append("更具体的就诊项目名称")
     lines = ["要估得准，还差这两样："] if len(need) > 1 else ["要估得准，还差这一样："]
@@ -214,7 +212,7 @@ def missing_info(user_text):
     if not _has(user_text, NEED_SYMPTOM):
         miss.append("就诊目的或症状")
     if not _has(user_text, NEED_PAY):
-        miss.append("支付条件（医疗券 / 商业保险 / 纯自费）")
+        miss.append("支付条件（长者医疗券 / 医管局病人先导计划 / 自费）")
     return miss
 
 
@@ -316,7 +314,7 @@ class PriceSession(object):
     def _discussion(self, text):
         if not comprehend._enabled():
             return False
-        if re.search(r'贵|便宜|合理|乱来|投诉|划算|怎么算|收费标准|含药|医保.*报|优惠', text):
+        if re.search(r'贵|便宜|合理|乱来|投诉|划算|怎么算|收费标准|含药|医疗券|先导计划|优惠', text):
             return True
         # 「骨折」「真的好多了」不是收费讨论；折扣本身具有价格语境。
         ambiguous = re.search(r'真的|真假|做错|折|比', text)
@@ -425,8 +423,8 @@ class PriceSession(object):
             lead = '目录登记价与实际收费需要分开核对，不能仅凭一个金额认定收费有误。'
         elif re.search(r'折|便宜点|优惠', text):
             lead = '能否减免或优惠需要向收费处核实，我不能承诺折扣，也不能擅自改价。'
-        elif re.search(r'医保|报销', text):
-            lead = '目录价不等于个人自付金额，能否报销还取决于参保政策、机构及具体项目。'
+        elif re.search(r'医疗券|先导计划|自付', text):
+            lead = '目录价未扣除券额或资助，请在费用预估页选择一项政策试算。'
         elif '含药' in text:
             lead = '单项诊查的目录价不能当作包含药费的总价，药品和其他治疗要逐项核对。'
         elif re.search(r'比|划算|一半', text):

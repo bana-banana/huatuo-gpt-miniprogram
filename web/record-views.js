@@ -22,17 +22,12 @@
 
   function calculateRecordPrice(record, ctx) {
     const options = record.triage.level === "urgent"
-      ? { ...record.priceOptions, visitType: "emergency", insuranceId: "self", policyIds: [] }
+      ? { ...record.priceOptions, visitType: "emergency", choice: "none", quote: null }
       : record.priceOptions;
     const source = ctx.services.getPricing(options.visitType);
-    const estimate = ctx.services.calculatePolicyEstimate({
-      source,
-      insuranceId: options.insuranceId,
-      policyIds: options.policyIds,
-      currency: options.currency,
-      exchangeRate: ctx.EXCHANGE_RATE
-    });
-    return { source, estimate, options };
+    const convert = value => ctx.currencyTools.convertAmount(value, options.currency, ctx.EXCHANGE_RATE);
+    const original = {low: convert(source.low), high: convert(source.high)};
+    return { source, original, options };
   }
 
   function renderModal(ctx) {
@@ -101,7 +96,7 @@
       .map((record) => {
         const status = ctx.recordStatusMeta(record);
         const triage = ctx.translateObject(record.triage, state.language);
-        const { estimate, options } = calculateRecordPrice(record, ctx);
+        const { original, options } = calculateRecordPrice(record, ctx);
         const symbol = ctx.currencyTools.getSymbol(options.currency);
         const hospitalName = triage.level !== "urgent" && record.journey && record.journey.hospital
           ? t(record.journey.hospital.shortName || record.journey.hospital.name)
@@ -131,7 +126,9 @@
               <strong class="record-card-title">${escapeHTML(t(record.title))}</strong>
               <span class="record-card-meta">${escapeHTML(triage.title)} · ${escapeHTML(triage.department)}</span>
               ${triage.level === "urgent" ? "" : `<span class="record-card-tags">
-                <span>${escapeHTML(t("个人自付"))} ${escapeHTML(formatRange(estimate.display.selfPay, symbol, ctx.currencyTools))}</span>
+                <span>${options.quote?.status === "estimated"
+                  ? escapeHTML(t("自报试算") + " " + ctx.currencyTools.getSymbol(options.quote.currency) + ctx.currencyTools.formatNumber(options.quote.cash))
+                  : escapeHTML(t("全额预算") + " " + formatRange(original, symbol, ctx.currencyTools))}</span>
                 ${
                   hospitalName
                     ? `<span>${escapeHTML(hospitalName)}</span>`
@@ -348,14 +345,11 @@
   function renderPricingTab(record, ctx) {
     const { state, uiPage, escapeHTML, t, services, currencyTools } = ctx;
     const ui = uiPage("pricing");
-    const { source, estimate, options } = calculateRecordPrice(record, ctx);
+    const { source, original, options } = calculateRecordPrice(record, ctx);
     const currency = options.currency;
     const symbol = currencyTools.getSymbol(currency);
-    const insurancePlans = ctx.translateObject(services.insurancePlans, state.language);
-    const policies = ctx.translateObject(services.preferentialPolicies, state.language);
-    const chosenInsurance =
-      insurancePlans.find((plan) => plan.id === options.insuranceId) || insurancePlans[0];
-    const rows = ctx.translateObject(estimate.rows, state.language);
+    const rows = ctx.translateObject(source.breakdown, state.language);
+    const format = value => currencyTools.formatNumber(currencyTools.convertAmount(value, currency, ctx.EXCHANGE_RATE));
     const urgent = record.triage.level === "urgent";
     const hospital = !urgent && record.journey && record.journey.hospital;
     const visitTypes = [
@@ -363,10 +357,6 @@
       ["specialist", ui.specialist],
       ["emergency", ui.emergency]
     ];
-    const selfPayRange = formatRange(estimate.display.selfPay, symbol, currencyTools);
-    const originalRange = formatRange(estimate.display.original, symbol, currencyTools);
-    const insuranceRange = formatRange(estimate.display.insuranceSupport, symbol, currencyTools);
-    const discountRange = formatRange(estimate.display.policyDiscount, symbol, currencyTools);
     const rateNote = t(currencyTools.buildRateNote(currency, ctx.EXCHANGE_RATE));
     return `
       <section class="estimate-hero pricing-hero">
@@ -374,11 +364,11 @@
         <p>${escapeHTML(urgent ? t("深圳急诊费用示例") : ui.estimateLabel)}</p>
         <div class="price-range">
           <span id="currencySymbol">${escapeHTML(symbol)}</span>
-          <strong id="priceLow">${escapeHTML(currencyTools.formatNumber(estimate.display.selfPay.low))}</strong>
+          <strong id="priceLow">${escapeHTML(currencyTools.formatNumber(original.low))}</strong>
           <span class="range-dash">–</span>
-          <strong id="priceHigh">${escapeHTML(currencyTools.formatNumber(estimate.display.selfPay.high))}</strong>
+          <strong id="priceHigh">${escapeHTML(currencyTools.formatNumber(original.high))}</strong>
         </div>
-        <p class="estimate-caption">${escapeHTML(urgent ? t("虚构金额，仅演示费用构成，不适用于香港急症室。实际费用以就诊医院结算为准。") : ui.policyCaption)}</p>
+        <p class="estimate-caption">${escapeHTML(urgent ? t("虚构金额，仅演示费用构成，不适用于香港急症室。实际费用以就诊医院结算为准。") : options.visitType === "emergency" ? t("仅为虚构急诊金额，实际费用以院方为准。") : ui.policyCaption)}</p>
         <div class="currency-switch" role="group" aria-label="${escapeHTML(t("选择币种"))}">
           <button class="${currency === "CNY" ? "is-selected" : ""}" type="button" data-currency="CNY">${escapeHTML(ui.currencyCny)}</button>
           <button class="${currency === "HKD" ? "is-selected" : ""}" type="button" data-currency="HKD">${escapeHTML(ui.currencyHkd)}</button>
@@ -399,20 +389,7 @@
           : ""
       }
 
-      ${urgent ? "" : `<section class="content-card policy-summary-card">
-        <div class="section-heading">
-          <div><p class="eyebrow">${escapeHTML(ui.summaryEyebrow)}</p><h2>${escapeHTML(ui.summaryTitle)}</h2></div>
-          <span class="updated-label">${escapeHTML(t("演示测算"))}</span>
-        </div>
-        <div class="policy-summary-grid">
-          <div><span>${escapeHTML(ui.catalogPrice)}</span><strong>${escapeHTML(originalRange)}</strong></div>
-          <div><span>${escapeHTML(ui.insuranceSupport)}</span><strong class="is-saving">− ${escapeHTML(insuranceRange)}</strong></div>
-          <div><span>${escapeHTML(ui.policyDiscount)}</span><strong class="is-saving">− ${escapeHTML(discountRange)}</strong></div>
-          <div class="is-total"><span>${escapeHTML(ui.selfPay)}</span><strong>${escapeHTML(selfPayRange)}</strong></div>
-        </div>
-      </section>
-
-      <section class="visit-type-card">
+      ${urgent ? "" : `<section class="visit-type-card">
         <div class="section-heading compact">
           <div><p class="eyebrow">${escapeHTML(ui.adjustEyebrow)}</p><h2>${escapeHTML(ui.visitTypeTitle)}</h2></div>
         </div>
@@ -429,57 +406,13 @@
         <p class="selection-note">${escapeHTML(t(source.note))}</p>
       </section>
 
-      <section class="content-card insurance-card">
-        <div class="section-heading">
-          <div><p class="eyebrow">${escapeHTML(ui.insuranceEyebrow)}</p><h2>${escapeHTML(ui.insuranceTitle)}</h2></div>
-          <span class="demo-pill soft">${escapeHTML(t("演示"))}</span>
-        </div>
-        <div class="insurance-grid" role="radiogroup" aria-label="${escapeHTML(ui.insuranceTitle)}">
-          ${insurancePlans
-            .map(
-              (plan) => `
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked="${options.insuranceId === plan.id}"
-                  class="insurance-option ${options.insuranceId === plan.id ? "is-selected" : ""}"
-                  data-insurance-id="${plan.id}"
-                >
-                  <span class="option-radio"></span>
-                  <span><strong>${escapeHTML(plan.name)}</strong><small>${escapeHTML(t(plan.note))}</small></span>
-                </button>`
-            )
-            .join("")}
-        </div>
-        <p class="policy-note"><strong>${escapeHTML(ui.insuranceNotePrefix)}：</strong>${escapeHTML(t(chosenInsurance.note))}</p>
-      </section>
-
-      <section class="content-card preferential-card">
-        <div class="section-heading">
-          <div><p class="eyebrow">${escapeHTML(ui.policiesEyebrow)}</p><h2>${escapeHTML(ui.policiesTitle)}</h2></div>
-          <span class="step-count">${options.policyIds.length} ${escapeHTML(t("项已选"))}</span>
-        </div>
-        <div class="policy-grid">
-          ${policies
-            .map(
-              (policy) => `
-                <button
-                  type="button"
-                  class="policy-option ${options.policyIds.includes(policy.id) ? "is-selected" : ""}"
-                  data-policy-id="${policy.id}"
-                  aria-pressed="${options.policyIds.includes(policy.id)}"
-                >
-                  <span class="option-check">${options.policyIds.includes(policy.id) ? "✓" : ""}</span>
-                  <span><strong>${escapeHTML(policy.name)}</strong><small>${escapeHTML(policy.description)}</small></span>
-                </button>`
-            )
-            .join("")}
-        </div>
-      </section>`}
+      ${options.visitType === "emergency"
+        ? `<p class="policy-note">${escapeHTML(t("急诊示例不参与门诊政策试算。"))}</p>`
+        : root.Billing.render(record, ctx)}`}
 
       <section class="content-card">
         <div class="section-heading">
-          <div><p class="eyebrow">${escapeHTML(ui.breakdownEyebrow)}</p><h2>${escapeHTML(urgent ? t("急诊项目明细") : ui.breakdownTitle)}</h2></div>
+          <div><p class="eyebrow">${escapeHTML(ui.breakdownEyebrow)}</p><h2>${escapeHTML(urgent ? t("急诊项目明细") : t("全额预算明细"))}</h2></div>
           <span class="updated-label">${escapeHTML(ui.demoData)}</span>
         </div>
         <div class="breakdown policy-breakdown">
@@ -487,25 +420,12 @@
             rows.length
               ? rows
                   .map((item) => {
-                    const catalogText = `${symbol}${currencyTools.formatNumber(item.originalLowDisplay)}–${currencyTools.formatNumber(item.originalHighDisplay)}`;
-                    if (urgent) return `<div class="breakdown-row policy-breakdown-row">
-                      <div class="policy-breakdown-copy"><span class="breakdown-label">${escapeHTML(item.label)}</span>
-                      <strong class="breakdown-amount">${escapeHTML(catalogText)}</strong></div>
+                    return `<div class="breakdown-row policy-breakdown-row">
+                      <div class="policy-breakdown-copy">
+                        <span class="breakdown-label">${escapeHTML(item.label)}</span>
+                        <strong class="breakdown-amount">${symbol}${format(item.low)}–${format(item.high)}</strong>
+                      </div>
                     </div>`;
-                    const selfPayText = `${symbol}${currencyTools.formatNumber(item.selfPayLowDisplay)}–${currencyTools.formatNumber(item.selfPayHighDisplay)}`;
-                    const ratio =
-                      item.originalHigh > 0
-                        ? Math.max(4, Math.min(100, Math.round((item.selfPayHigh / item.originalHigh) * 100)))
-                        : 0;
-                    return `
-                      <div class="breakdown-row policy-breakdown-row">
-                        <div class="policy-breakdown-copy">
-                          <span class="breakdown-label">${escapeHTML(item.label)}</span>
-                          <span class="catalog-amount"><small>${escapeHTML(ui.catalogPrice)}</small> ${escapeHTML(catalogText)}</span>
-                          <span class="breakdown-amount"><small>${escapeHTML(ui.breakdownSelfPay)}</small> ${escapeHTML(selfPayText)}</span>
-                        </div>
-                        <div class="breakdown-bar"><span style="width: ${ratio}%"></span></div>
-                      </div>`;
                   })
                   .join("")
               : `<p class="empty-note">${escapeHTML(ui.noBreakdown)}</p>`

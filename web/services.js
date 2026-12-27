@@ -13,69 +13,6 @@
     triage: "/api/triage/chat"
   });
 
-  const insurancePlans = [
-    {
-      id: "self",
-      name: "自费 / 无医保",
-      shortName: "自费",
-      rates: { registration: 0, exam: 0, medicine: 0, other: 0 },
-      note: "按目录价自付，不应用医保报销。"
-    },
-    {
-      id: "employee",
-      name: "深圳职工医保（演示）",
-      shortName: "职工医保",
-      rates: { registration: 0.5, exam: 0.55, medicine: 0.5, other: 0.45 },
-      note: "演示报销比例；实际受医保目录、起付线和年度额度影响。"
-    },
-    {
-      id: "resident",
-      name: "深圳居民医保（演示）",
-      shortName: "居民医保",
-      rates: { registration: 0.4, exam: 0.45, medicine: 0.4, other: 0.35 },
-      note: "演示报销比例；实际以参保地和医院结算规则为准。"
-    },
-    {
-      id: "crossborder",
-      name: "异地就医备案（演示）",
-      shortName: "异地备案",
-      rates: { registration: 0.35, exam: 0.4, medicine: 0.35, other: 0.3 },
-      note: "演示参数，不代表港澳居民或异地就医的真实报销政策。"
-    }
-  ];
-
-  const preferentialPolicies = [
-    {
-      id: "senior",
-      name: "长者惠民号（演示）",
-      description: "挂号 / 诊查自付部分再减 50%",
-      type: "registration-rate",
-      value: 0.5
-    },
-    {
-      id: "followup",
-      name: "7 日内复诊免挂号（演示）",
-      description: "挂号 / 诊查自付部分全免",
-      type: "registration-rate",
-      value: 1
-    },
-    {
-      id: "assistance",
-      name: "跨境公益援助（演示）",
-      description: "经审核后，自付部分再减 10%",
-      type: "self-pay-rate",
-      value: 0.1
-    },
-    {
-      id: "voucher",
-      name: "预约立减券（演示）",
-      description: "自付满 ¥300 减 ¥50",
-      type: "fixed",
-      threshold: 300,
-      amount: 50
-    }
-  ];
-
   const pricingCatalog = {
     general: {
       low: 420,
@@ -288,10 +225,10 @@
       institution: "深圳三甲医院",
       title: "费用预估",
       demoEstimate: "演示估算",
-      estimateLabel: "预计个人自付费用",
+      estimateLabel: "深圳全额自费预算",
       estimateCaptionCny: "人民币 · 含挂号、检查及常规用药",
       estimateCaptionHkd: "港币 · 虚构示例，按演示汇率换算",
-      policyCaption: "已叠加所选医保与优惠政策（演示测算）",
+      policyCaption: "未扣减任何券额或资助。下方可按虚构账单单独试算。",
       rateNote: "演示汇率：1 CNY ≈ 1.08 HKD，不用于结算",
       currencyCny: "人民币 ¥",
       currencyHkd: "港币 HK$",
@@ -304,27 +241,14 @@
       breakdownTitle: "钱会花在哪里",
       demoData: "演示数据",
       policyTitle: "结算前请确认",
-      policyText: "费用区间用于行前预算。医保适用范围、医院收费与汇率以就诊当日实际结算为准。",
+      policyText: "费用区间用于行前预算。医院收费与汇率以就诊当日实际结算为准。",
       saveReturn: "保存并返回咨询",
       back: "返回初诊结果",
       selectedHospitalPrefix: "当前医院",
       hospitalPriceNote: "费用为演示估算，实际金额以医院结算为准。",
       goChat: "去咨询",
       noBreakdown: "暂无费用明细。",
-      insuranceEyebrow: "医保测算",
-      insuranceTitle: "医保类型（演示）",
-      policiesEyebrow: "减免条件",
-      policiesTitle: "优惠政策（可多选）",
-      summaryEyebrow: "费用汇总",
-      summaryTitle: "测算摘要",
-      catalogPrice: "目录价",
-      insuranceSupport: "医保预计承担",
-      policyDiscount: "优惠减免",
-      selfPay: "预计个人自付",
-      insuranceNotePrefix: "医保说明",
-      demoPolicyNote: "医保报销与优惠均为演示参数，实际以医院结算、医保目录和资格审核为准。",
-      breakdownSelfPay: "预计自付",
-      breakdownCatalog: "目录价",
+      demoPolicyNote: "以上为虚构门诊预算。试算需按实际合规项目另填，资格与金额以院方核实为准。",
       itemUnit: "项"
     },
     journey: {
@@ -412,7 +336,7 @@
         {
           id: "registration",
           title: "挂号 / 缴费",
-          hint: "核对医保类型和费用，保留缴费凭证。"
+          hint: "核对付款方式和费用，保留缴费凭证。"
         },
         {
           id: "consultation",
@@ -529,6 +453,7 @@
       }, {});
 
   Object.assign(traditionalCharacterPairs, {
+    奖: "獎", 赏: "賞", 余: "餘", 岁: "歲", 领: "領", 购: "購", 买: "買", 础: "礎", 槛: "檻", 够: "夠", 参: "參", 尽: "盡", 励: "勵",
     们: "們", 独: "獨", 缓: "緩", 储: "儲", 训: "訓", 龄: "齡", 虚: "虛",
     谁: "誰", 获: "獲", 钟: "鐘", 误: "誤", 拦: "攔", 监: "監", 则: "則",
     传: "傳", 败: "敗", 链: "鏈", 贴: "貼", 许: "許", 纬: "緯", 两: "兩",
@@ -703,156 +628,6 @@
 
   function formatAmount(value, currency, rate = DEFAULT_EXCHANGE_RATE) {
     return `${getSymbol(currency)}${formatNumber(convertAmount(value, currency, rate))}`;
-  }
-
-  function roundMoney(value) {
-    return Math.round((Number(value) || 0) * 100) / 100;
-  }
-
-  function classifyExpenseCategory(item = {}) {
-    const explicit = String(item.category || "").toLowerCase();
-    if (["registration", "exam", "medicine", "other"].includes(explicit)) {
-      return explicit;
-    }
-    const label = String(item.label || "");
-    if (/挂号|挂號|诊查|診查/.test(label)) return "registration";
-    if (/药|藥/.test(label)) return "medicine";
-    if (/检查|檢查|检验|檢驗|化验|化驗|影像|专项|專項|急诊|急診|处置|處置/.test(label)) {
-      return "exam";
-    }
-    return "exam";
-  }
-
-  function normalizeInsuranceId(value) {
-    return insurancePlans.some((plan) => plan.id === value) ? value : "self";
-  }
-
-  function normalizePolicyIds(values) {
-    const allowed = new Set(preferentialPolicies.map((policy) => policy.id));
-    if (!Array.isArray(values)) return [];
-    return [...new Set(values.filter((value) => allowed.has(value)))];
-  }
-
-  function calculatePolicyEstimate({
-    source,
-    insuranceId = "self",
-    policyIds = [],
-    currency = "CNY",
-    exchangeRate = DEFAULT_EXCHANGE_RATE
-  } = {}) {
-    const chosenInsurance = insurancePlans.find((plan) => plan.id === normalizeInsuranceId(insuranceId));
-    const chosenPolicyIds = normalizePolicyIds(policyIds);
-    const chosenPolicies = preferentialPolicies.filter((policy) => chosenPolicyIds.includes(policy.id));
-    const hasSenior = chosenPolicyIds.includes("senior");
-    const hasFollowup = chosenPolicyIds.includes("followup");
-    const hasAssistance = chosenPolicyIds.includes("assistance");
-    const hasVoucher = chosenPolicyIds.includes("voucher");
-    const rate = normalizeRate(exchangeRate);
-    const convertForDisplay = (value) => roundMoney(convertAmount(value, currency, rate));
-
-    const breakdown = Array.isArray(source && source.breakdown) ? source.breakdown : [];
-    const rows = breakdown.map((item) => {
-      const category = classifyExpenseCategory(item);
-      const insuranceRate = chosenInsurance.rates[category] || 0;
-      const process = (amount) => {
-        const original = roundMoney(amount);
-        const insurance = roundMoney(original * insuranceRate);
-        let remaining = roundMoney(original - insurance);
-        let policy = 0;
-        if (category === "registration") {
-          if (hasSenior) {
-            const saving = roundMoney(remaining * 0.5);
-            policy += saving;
-            remaining = roundMoney(remaining - saving);
-          }
-          if (hasFollowup) {
-            policy += remaining;
-            remaining = 0;
-          }
-        }
-        if (hasAssistance) {
-          const saving = roundMoney(remaining * 0.1);
-          policy += saving;
-          remaining = roundMoney(remaining - saving);
-        }
-        return {
-          original,
-          insurance,
-          policy: roundMoney(policy),
-          selfPay: roundMoney(remaining)
-        };
-      };
-      const low = process(item.low);
-      const high = process(item.high);
-      return {
-        label: item.label,
-        category,
-        originalLow: low.original,
-        originalHigh: high.original,
-        insuranceLow: low.insurance,
-        insuranceHigh: high.insurance,
-        policyLow: low.policy,
-        policyHigh: high.policy,
-        selfPayLow: low.selfPay,
-        selfPayHigh: high.selfPay,
-        low: low.selfPay,
-        high: high.selfPay,
-        percent: item.percent || 0
-      };
-    });
-
-    const sumField = (field) => roundMoney(rows.reduce((sum, row) => sum + row[field], 0));
-    const subtotalLow = sumField("selfPayLow");
-    const subtotalHigh = sumField("selfPayHigh");
-    const voucherLow = hasVoucher && subtotalLow >= 300 ? Math.min(50, subtotalLow) : 0;
-    const voucherHigh = hasVoucher && subtotalHigh >= 300 ? Math.min(50, subtotalHigh) : 0;
-    const originalLow = sumField("originalLow");
-    const originalHigh = sumField("originalHigh");
-    const insuranceLow = sumField("insuranceLow");
-    const insuranceHigh = sumField("insuranceHigh");
-    const itemPolicyLow = sumField("policyLow");
-    const itemPolicyHigh = sumField("policyHigh");
-    const selfPayLow = roundMoney(subtotalLow - voucherLow);
-    const selfPayHigh = roundMoney(subtotalHigh - voucherHigh);
-    const policyLow = roundMoney(itemPolicyLow + voucherLow);
-    const policyHigh = roundMoney(itemPolicyHigh + voucherHigh);
-
-    return {
-      baseCurrency: "CNY",
-      displayCurrency: normalizeCurrency(currency),
-      original: { low: originalLow, high: originalHigh },
-      insuranceSupport: { low: insuranceLow, high: insuranceHigh },
-      policyDiscount: { low: policyLow, high: policyHigh },
-      selfPay: { low: selfPayLow, high: selfPayHigh },
-      rows: rows.map((row) => ({
-        ...row,
-        originalLowDisplay: convertForDisplay(row.originalLow),
-        originalHighDisplay: convertForDisplay(row.originalHigh),
-        selfPayLowDisplay: convertForDisplay(row.selfPayLow),
-        selfPayHighDisplay: convertForDisplay(row.selfPayHigh)
-      })),
-      display: {
-        original: {
-          low: convertForDisplay(originalLow),
-          high: convertForDisplay(originalHigh)
-        },
-        insuranceSupport: {
-          low: convertForDisplay(insuranceLow),
-          high: convertForDisplay(insuranceHigh)
-        },
-        policyDiscount: {
-          low: convertForDisplay(policyLow),
-          high: convertForDisplay(policyHigh)
-        },
-        selfPay: {
-          low: convertForDisplay(selfPayLow),
-          high: convertForDisplay(selfPayHigh)
-        }
-      },
-      insurancePlan: { ...chosenInsurance, rates: { ...chosenInsurance.rates } },
-      policies: chosenPolicies.map((policy) => ({ ...policy })),
-      disclaimer: "医保报销与优惠均为演示参数，实际以医院结算、医保目录和资格审核为准。"
-    };
   }
 
   function selectHospital(id) {
@@ -1165,11 +940,7 @@
       getHospital,
       haversineKm,
       estimateRoute,
-      calculatePolicyEstimate,
-      normalizeInsuranceId,
-      normalizePolicyIds,
-      insurancePlans,
-      preferentialPolicies,
+      estimateBill: data => request("/api/billing/estimate", data),
       getUI,
       translate,
       translateObject
@@ -1179,10 +950,6 @@
   return {
     DEFAULT_EXCHANGE_RATE,
     DEFAULT_PATHS,
-    insurancePlans,
-    preferentialPolicies,
-    calculatePolicyEstimate,
-    classifyExpenseCategory,
     currency: {
       buildRateNote(currency, rate = DEFAULT_EXCHANGE_RATE) {
         const normalizedCurrency = normalizeCurrency(currency);
@@ -1213,8 +980,6 @@
     getSymbol,
     getUI,
     haversineKm,
-    normalizeInsuranceId,
-    normalizePolicyIds,
     mapTriage,
     normalizeRoutes,
     translate,

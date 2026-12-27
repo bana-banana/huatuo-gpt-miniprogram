@@ -2,6 +2,7 @@
   "use strict";
 
   const webServices = window.WebServices;
+  const rootBilling = window.Billing;
   const webViews = window.WebViews;
   const workspace = document.querySelector("#workspace");
   const desktopNav = document.querySelector("#desktopNav");
@@ -59,8 +60,7 @@
   function createDefaultPriceOptions(currency = "CNY") {
     return {
       visitType: "general",
-      insuranceId: "self",
-      policyIds: [],
+      choice: "none", fields: {}, quote: null,
       currency: currencyTools.normalizeCurrency(currency)
     };
   }
@@ -104,9 +104,7 @@
       urgentGuide: { step: 0, items: {} },
       priceOptions: {
         ...priceDefaults,
-        ...sourcePrice,
-        currency: currencyTools.normalizeCurrency(sourcePrice.currency),
-        policyIds: services.normalizePolicyIds(sourcePrice.policyIds)
+        currency: currencyTools.normalizeCurrency(sourcePrice.currency)
       },
       preparation: {
         checklist:
@@ -257,7 +255,11 @@
   function updateRecord(id, mutator) {
     const record = getRecord(id);
     if (!record) return null;
+    const hospitalId = record.journey.hospitalId;
     mutator(record);
+    if (hospitalId !== record.journey.hospitalId && record.priceOptions.choice !== "none") {
+      Object.assign(record.priceOptions, rootBilling.choice(record.priceOptions.choice, record));
+    }
     return touchRecord(record);
   }
 
@@ -282,6 +284,7 @@
         current.urgentGuide = { step: 0, items: {} };
         resetRouteWorkspaceForRecord(current.id);
       }
+      current.priceOptions = createDefaultPriceOptions(current.priceOptions.currency);
       current.triage = triage;
       current.messages = compactMessages(state.messages);
       current.title = String(triage.summary[0] || triage.department).slice(0, 18);
@@ -355,10 +358,7 @@
       return { label: recordsUI.journeyReady, className: "is-planned" };
     }
     const options = record.priceOptions || createDefaultPriceOptions();
-    if (
-      (options.insuranceId && options.insuranceId !== "self") ||
-      (options.policyIds && options.policyIds.length)
-    ) {
+    if (options.quote?.status === "estimated") {
       return { label: recordsUI.priced, className: "is-priced" };
     }
     return { label: recordsUI.diagnosed, className: "is-diagnosed" };
@@ -467,7 +467,7 @@
       const input = workspace.querySelector(options.focusSelector || "#messageInput");
       if (input) {
         input.focus();
-        if (typeof input.setSelectionRange === "function") {
+        if (typeof input.selectionStart === "number") {
           const length = input.value.length;
           input.setSelectionRange(length, length);
         }
@@ -893,6 +893,7 @@
       if (state.modelProvider && state.modelProvider !== data.model_provider) {
         privacy.end("模型服务已变更，请重新确认授权。");
       }
+      state.paymentRules = data.payment_policies;
       state.modelProvider = data.model_provider;
       state.modelId = data.model_id;
       state.backendState = data.ready === true ? "ready"
@@ -1256,7 +1257,10 @@
       const record = getRecord(state.recordId);
       if (record) {
         updateRecord(record.id, (targetRecord) => {
-          targetRecord.priceOptions.visitType = state.visitType;
+          if (targetRecord.priceOptions.visitType !== state.visitType) {
+            targetRecord.priceOptions = createDefaultPriceOptions(state.currency);
+            targetRecord.priceOptions.visitType = state.visitType;
+          }
           targetRecord.priceOptions.currency = state.currency;
         });
       }
@@ -1264,31 +1268,15 @@
       return;
     }
 
-    const insuranceButton = target.closest("[data-insurance-id]");
-    if (insuranceButton) {
+    const policy = target.closest("[data-policy-id]");
+    if (policy) {
       const record = getRecord(state.recordId);
-      if (!record) return;
-      updateRecord(record.id, (targetRecord) => {
-        targetRecord.priceOptions.insuranceId = services.normalizeInsuranceId(
-          insuranceButton.dataset.insuranceId
-        );
-      });
-      render();
-      return;
-    }
-
-    const policyButton = target.closest("[data-policy-id]");
-    if (policyButton) {
-      const record = getRecord(state.recordId);
-      if (!record) return;
-      const policyId = policyButton.dataset.policyId;
-      updateRecord(record.id, (targetRecord) => {
-        const current = new Set(targetRecord.priceOptions.policyIds || []);
-        if (current.has(policyId)) current.delete(policyId);
-        else current.add(policyId);
-        targetRecord.priceOptions.policyIds = services.normalizePolicyIds([...current]);
-      });
-      render();
+      if (!record || record.triage.level === "urgent" || record.priceOptions.visitType === "emergency") return;
+      const id = policy.dataset.policyId;
+      if (id !== record.priceOptions.choice) {
+        updateRecord(record.id, r => Object.assign(r.priceOptions, rootBilling.choice(id, r)));
+        render();
+      }
       return;
     }
 
@@ -1365,7 +1353,74 @@
     }
   }
 
+  function changeBill(target) {
+    const record = getRecord(state.recordId);
+    if (!record || !target.name) return;
+    const options = record.priceOptions;
+    const key = target.name;
+    const value = target.type === "checkbox" ? target.checked : target.value;
+    let fields = { ...options.fields, [key]: value };
+    if (key === "hospital_id") {
+      fields = { visit_date: fields.visit_date, hospital_id: value, department_id: "" };
+    }
+    if (key === "department_id") {
+      fields = { visit_date: fields.visit_date, hospital_id: fields.hospital_id, department_id: value };
+    }
+    if (key === "visit_date") {
+      delete fields.hcv_fx_hkd_per_rmb;
+      delete fields.ha_subsidy_remaining_rmb;
+      delete fields.year_qualified_base_spend_hkd;
+      delete fields.reward_received_this_year;
+      delete fields.hcv_reward_balance_hkd;
+      delete fields.hcv_base_balance_hkd;
+    }
+    if (key === "reward_eligible" && !value) {
+      delete fields.hcv_reward_balance_hkd;
+      delete fields.year_qualified_base_spend_hkd;
+      delete fields.reward_received_this_year;
+    }
+    if (key === "use_max" && value) {
+      delete fields.hcv_requested_pay_rmb;
+      delete fields.hcv_requested_pay_hkd;
+    }
+    options.fields = fields;
+    options.quote = null;
+    const result = workspace.querySelector("#billResult");
+    if (result) result.hidden = true;
+    if (["hospital_id", "department_id", "use_max", "reward_eligible"].includes(key)) {
+      render({ focusSelector: '#billingForm [name="' + key + '"]' });
+    } else if (key === "visit_date") {
+      for (const input of target.form.elements) {
+        if (input.name && !(input.name in fields) && input.type !== "checkbox") input.value = "";
+      }
+    }
+  }
+
+  async function submitBill(form) {
+    const record = getRecord(state.recordId);
+    if (!record || record.triage.level === "urgent") return;
+    const { fields } = record.priceOptions;
+    const button = form.querySelector('[type="submit"]');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    let result;
+    try {
+      result = await services.estimateBill(rootBilling.payload(record));
+    } catch (error) {
+      result = {status: "pending", message: error.message};
+    } finally {
+      button.disabled = false;
+    }
+    if (getRecord(record.id) !== record || fields !== record.priceOptions.fields) return;
+    updateRecord(record.id, r => { r.priceOptions.quote = result; });
+    if (state.recordId === record.id && state.recordTab === "pricing" && state.screen === "record") {
+      render();
+      workspace.querySelector("#billResult")?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   function onWorkspaceInput(event) {
+    if (event.target.form?.id === "billingForm") return changeBill(event.target);
     privacy.watchDraft();
     const target = event.target;
     if (target && target.id === "messageInput") {
@@ -1385,6 +1440,10 @@
   }
 
   function onWorkspaceSubmit(event) {
+    if (event.target?.id === "billingForm") {
+      event.preventDefault();
+      return submitBill(event.target);
+    }
     if (!event.target || event.target.id !== "composer") return;
     event.preventDefault();
     if (state.processing || state.typing) return;

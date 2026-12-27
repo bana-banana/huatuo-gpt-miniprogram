@@ -1,6 +1,6 @@
 // The browser keeps the grant only in the services closure, never in a URL or storage.
 window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetConversation, showToast, refresh }) {
-  const version = "2026-12-22.2";
+  const version = "2026-12-27.billing";
   const dialog = document.createElement("dialog");
   dialog.className = "privacy-dialog";
   dialog.setAttribute("aria-labelledby", "privacyTitle");
@@ -109,7 +109,7 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
         "医疗健康信息属于敏感个人信息，泄露或不当使用可能损害个人权益。本应用可识别并拦截部分身份信息，但无法保证信息匿名化。请勿提交真实病历、姓名、联系方式、证件号码、详细住址或他人个人信息。未成年人应在监护人阅读本政策并同意后，由监护人陪同使用。"],
       ["信息处理目的、方式及范围",
         "未提交的问诊草稿仅暂存于当前页面。经您授权后，本应用处理您提交的症状、持续时间、年龄、相关病史、用药及过敏情况等必要信息，用于补充问诊资料、评估就医紧急程度、提供科室建议及复核结果。一次问诊可能涉及多次模型调用。",
-        "就诊类型、医保及优惠选项、准备清单、医院及路线选择仅用于本机费用测算、路线估算和进度展示，不自动提供给模型服务提供方或医疗机构。您在问诊对话中另行提交的相关内容将按问诊信息处理。"],
+        "就诊类型、试算政策、虚构出生年份、资格选项、就诊日期与科室、账单及余额、医疗券换算率、准备清单、医院及路线选择仅用于本机费用测算、路线估算和进度展示，不自动提供给模型服务提供方或医疗机构。您在问诊对话中另行提交的相关内容将按问诊信息处理。"],
       ["信息接收方与跨境处理",
         target ? "本次问诊的模型服务提供方为 " + target.note + "。经您分别同意处理敏感个人信息及向该接收方提供信息后，本应用通过加密连接传输必要的问诊内容、对话上下文及相关就医资料，用于初步分诊和复核。信息可能涉及跨境传输或境外处理，存在泄露或重新识别个人身份的风险。" : recipientNotice,
         "每次问诊仅使用启动时选定的模型服务。该服务不可用时，本应用不会将问诊信息转交其他模型服务提供方。",
@@ -127,7 +127,7 @@ window.createPrivacyCenter = function ({ state, services, t, escapeHTML, resetCo
     ];
     return `<div class="privacy-policy">
       <div class="policy-lead">
-        <div><h3>${text("深港医助隐私政策")}</h3><span>${text("本机试用版 · 2026 年 12 月 22 日生效")}</span></div>
+        <div><h3>${text("深港医助隐私政策")}</h3><span>${text("本机试用版 · 2026 年 12 月 27 日生效")}</span></div>
         <button type="button" data-policy-expand>${text("全部展开")}</button>
       </div>
       ${chapters.map(([title, ...paragraphs], idx) => `

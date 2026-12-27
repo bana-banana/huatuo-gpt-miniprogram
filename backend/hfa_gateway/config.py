@@ -142,7 +142,7 @@ HIGH_RISK_KEYWORDS = RISK_IMMEDIATE + RISK_SOON
 #
 # 所以：前置闸门命中的分支，可以**先让模型写一句贴合本问题的开场白**，再接原来的清单。
 # 三条边界（都是刻意设的）：
-#   1 只有 GUARD_OPENING_CATEGORIES 里的分支才走这一步。政策类（报销 / 医保 / 地址 / 发票 /
+#   1 只有 GUARD_OPENING_CATEGORIES 里的分支才走这一步。政策类（支付 / 地址 / 发票 /
 #     币种）一律**不调模型**——模型编一句「能报销」比说套话糟糕得多，医疗场景不能赌。
 #   2 短问句不走（如「怎么预约」「去之前要带什么」）：这类问句模板本来就对得上，
 #     白白多等十几秒纯属倒退。判据见 triage.GUARD_OPENING_MIN_CHARS。

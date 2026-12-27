@@ -10,7 +10,7 @@ import unicodedata
 
 from . import config
 
-VERSION = '2026-12-22.2'
+VERSION = '2026-12-27.billing'
 TTL = 15 * 60
 TURN_LIMIT = 105
 MAX_SESSIONS = 64

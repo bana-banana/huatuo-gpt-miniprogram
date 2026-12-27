@@ -2562,65 +2562,11 @@ button:disabled {
   margin-top: 12px;
 }
 
-.policy-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 13px;
-}
-
-.policy-summary-grid > div {
-  padding: 11px;
-  border-radius: 13px;
-  background: #f5f9f7;
-}
-
-.policy-summary-grid span,
-.policy-summary-grid strong {
-  display: block;
-}
-
-.policy-summary-grid span {
-  color: #7f918c;
-  font-size: 8px;
-}
-
-.policy-summary-grid strong {
-  margin-top: 4px;
-  color: var(--ink);
-  font-size: 12px;
-}
-
-.policy-summary-grid strong.is-saving {
-  color: var(--brand);
-}
-
-.policy-summary-grid .is-total {
-  color: #fff;
-  background: linear-gradient(140deg, #1f786d, #0f584f);
-}
-
-.policy-summary-grid .is-total span {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.policy-summary-grid .is-total strong {
-  color: #fff;
-  font-size: 15px;
-}
-
 .demo-pill.soft {
   color: var(--brand-dark);
   background: var(--brand-light);
 }
 
-.insurance-grid {
-  display: grid;
-  gap: 7px;
-  margin-top: 13px;
-}
-
-.insurance-option,
 .policy-option {
   display: flex;
   width: 100%;
@@ -2634,7 +2580,6 @@ button:disabled {
   cursor: pointer;
 }
 
-.insurance-option.is-selected,
 .policy-option.is-selected {
   border-color: #8fc3b1;
   background: #eef8f3;
@@ -2675,20 +2620,16 @@ button:disabled {
   content: "";
 }
 
-.insurance-option strong,
-.insurance-option small,
 .policy-option strong,
 .policy-option small {
   display: block;
 }
 
-.insurance-option strong,
 .policy-option strong {
   color: #304942;
   font-size: 11px;
 }
 
-.insurance-option small,
 .policy-option small {
   margin-top: 3px;
   color: #81938d;
@@ -2720,21 +2661,52 @@ button:disabled {
   align-items: center;
 }
 
-.policy-breakdown-copy small {
-  color: #889994;
-  font-size: 8px;
+#billingForm {
+  display: grid;
+  gap: 13px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#billingForm h3, #billingForm p { margin: 0; }
+#billingForm p, .preferential-card .policy-note, .policy-option small {
+  font-size: 12px;
+  color: #516a64;
+  line-height: 1.65;
+}
+.policy-option strong { font-size: 14px; }
+.bill-clear {
+  color: var(--brand-dark);
+  background: transparent;
+  padding: 6px;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bill-input { display: grid; min-width: 0; gap: 5px; color: var(--ink); font-weight: 600; }
+.bill-input input, .bill-input select {
+  min-width: 0;
+  width: 100%;
+  height: 43px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #bdd3ca;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
   font-weight: 400;
 }
-
-.catalog-amount {
-  color: #81938d;
-  font-size: 9px;
-  white-space: nowrap;
-}
-
-.policy-breakdown-row .breakdown-bar {
-  margin-top: 8px;
-}
+.bill-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.bill-check input { margin: 1px 0; width: 18px; height: 18px; flex: none; accent-color: var(--brand); }
+#billResult { background: #e9f6f0; padding: 14px; border-radius: 12px; color: var(--brand-dark); overflow-wrap: anywhere; }
+#billResult div + div { margin-top: 6px; }
+.bill-total { font-weight: 700; font-size: 14px; }
+.bill-total strong { font-size: 22px; }
+.policy-breakdown-copy { grid-template-columns: minmax(0, 1fr) auto; }
 
 .journey-setup-hero {
   padding: 20px;
